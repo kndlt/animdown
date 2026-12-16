@@ -92,7 +92,7 @@ The top level of the file is an object.
 | `title` | string | The film's name. | the file name |
 | `about` | string | What the film is, in a few sentences. | |
 | `fps` | integer | Frames per second. Each cut lasts a whole number of frames at this rate (§4.1). | `24` |
-| `size` | string | Picture size, `WxH`: `1920x1080`. | `1920x1080` |
+| `size` | string | Picture size in square pixels, `WxH`: `1920x1080`. Both are even (video's colour is stored at half resolution). | `1920x1080` |
 | `sounds` | path | The folder sound `file` paths are relative to. | the file's folder |
 | `references` | path or list of paths | Pictures to draw from (character sheets): image files or folders of them. | |
 | `cut-labels` | boolean | Draw each shot's id in the corner of the compiled picture. | `true` |
