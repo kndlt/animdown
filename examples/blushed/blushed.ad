@@ -1,15 +1,15 @@
 animdown: 1
 # Blushed animatic: one entry per shot, sounds placed relative to the shot start.
-# Animdown 1 (SPEC.md). Converted from blushed.animatic.yaml; its drawings and sounds live in the class repo.
+# Animdown 1 (SPEC.md). Its drawings and sounds are beside it; see README.md for the few sounds that can't be shared.
 title: Blushed
 fps: 24
 size: 1920x1080
-sounds: ../../sound
-export: animatic/blushed-animatic-timing.mp4
+sounds: sound
+export: blushed.mp4
 cut-labels: false   # no shot numbers in the export (Jin)
-ekonte: blushed-ekonte-proposed.pdf
-x-ekonte-template: ../codex-blank-sheet/blank-ekonte.html
-references: ../../references/characters
+ekonte: blushed-ekonte.pdf
+x-ekonte-template: blank-ekonte.html
+references: references
 # the film's look over the finished picture (FORMAT.md, Post): paper tooth, a soft vignette, moving grain, cream paper
 post: {paper: 0.1, vignette: 0.18, grain: 0.062, warm: 0.04, reviewed: false}   # look 4, grain 0.052 + 19% (Jin)
 styles:

@@ -23,7 +23,7 @@ shots:
 - [`SPEC.md`](SPEC.md): Animdown 1, the specification.
 - [`schema/animdown-1.schema.json`](schema/animdown-1.schema.json): its JSON Schema.
 - [`examples/blushed/blushed.ad`](examples/blushed/blushed.ad): *Blushed*, a 2:50 animatic, the first
-  conformance file. Its drawings and sounds are not in this repository.
+  conformance file, with its drawings and sounds (all but seven sounds whose licences don't allow it).
 - [`tools/check.py`](tools/check.py): checks a file against the spec.
 
 ```sh
