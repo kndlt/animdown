@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kndlt/animdown/schema/animdown-1.schema.json",
+  "title": "Animdown 1",
+  "description": "A film written down as text. See SPEC.md. Applies to the file after a safe YAML (or JSON) load; ids written as unquoted whole numbers load as integers and are read as their decimal text.",
+  "type": "object",
+  "required": ["animdown", "shots"],
+  "properties": {
+    "animdown": {"const": 1},
+    "title": {"type": "string"},
+    "about": {"type": "string"},
+    "fps": {"type": "integer", "minimum": 1},
+    "size": {"type": "string", "pattern": "^[1-9][0-9]*x[1-9][0-9]*$"},
+    "sounds": {"$ref": "#/$defs/path"},
+    "references": {"oneOf": [{"$ref": "#/$defs/path"}, {"type": "array", "items": {"$ref": "#/$defs/path"}}]},
+    "cut-labels": {"type": "boolean"},
+    "post": {"$ref": "#/$defs/post"},
+    "styles": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[A-Za-z][A-Za-z0-9_-]*$"},
+      "additionalProperties": {"$ref": "#/$defs/style"}
+    },
+    "export": {"$ref": "#/$defs/path"},
+    "ekonte": {"$ref": "#/$defs/path"},
+    "shots": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/shot"}}
+  },
+  "$defs": {
+    "path": {"type": "string", "minLength": 1},
+    "time": {
+      "oneOf": [
+        {"type": "number"},
+        {"type": "string", "pattern": "^[+-]?[0-9]+(\\.[0-9]+)?[sf]$"}
+      ]
+    },
+    "id": {
+      "oneOf": [
+        {"type": "integer", "minimum": 0},
+        {"type": "string", "pattern": "^[A-Za-z0-9_.]+$", "not": {"const": "end"}}
+      ]
+    },
+    "until": {
+      "description": "end, a shot id, or either plus or minus a time: 50+2, 40A-0.1, END+2",
+      "oneOf": [
+        {"type": "integer", "minimum": 0},
+        {"type": "string", "pattern": "^[A-Za-z0-9_.]+([+-][0-9]+(\\.[0-9]+)?[sf]?)?$"}
+      ]
+    },
+    "reviewed": {"type": "boolean"},
+    "note": {"type": "string"},
+    "unit": {"type": "number", "minimum": 0, "maximum": 1},
+    "post": {
+      "type": "object",
+      "properties": {
+        "paper": {"$ref": "#/$defs/unit"},
+        "vignette": {"$ref": "#/$defs/unit"},
+        "grain": {"$ref": "#/$defs/unit"},
+        "warm": {"$ref": "#/$defs/unit"},
+        "reviewed": {"$ref": "#/$defs/reviewed"}
+      }
+    },
+    "style": {
+      "type": "object",
+      "properties": {
+        "font": {"$ref": "#/$defs/path"},
+        "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}
+      }
+    },
+    "shot": {
+      "type": "object",
+      "required": ["shot", "time"],
+      "properties": {
+        "shot": {"$ref": "#/$defs/id"},
+        "time": {"$ref": "#/$defs/time"},
+        "image": {"$ref": "#/$defs/path"},
+        "action": {"type": "string"},
+        "dialogue": {
+          "type": "array",
+          "items": {"oneOf": [
+            {"type": "string"},
+            {"type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": {"type": "string"}}
+          ]}
+        },
+        "note": {"$ref": "#/$defs/note"},
+        "card": {"type": "boolean"},
+        "in": {"$ref": "#/$defs/time"},
+        "out": {"$ref": "#/$defs/time"},
+        "post": {"oneOf": [{"const": false}, {"$ref": "#/$defs/post"}]},
+        "reviewed": {"$ref": "#/$defs/reviewed"},
+        "sounds": {"type": "array", "items": {"$ref": "#/$defs/sound"}},
+        "texts": {"type": "array", "items": {"oneOf": [{"type": "string"}, {"$ref": "#/$defs/text"}]}}
+      }
+    },
+    "sound": {
+      "type": "object",
+      "required": ["file"],
+      "properties": {
+        "file": {"$ref": "#/$defs/path"},
+        "at": {"$ref": "#/$defs/time"},
+        "level": {"type": "number"},
+        "crop": {"type": "string", "pattern": "^\\s*[0-9]+(\\.[0-9]+)?[sf]?\\s*-\\s*([0-9]+(\\.[0-9]+)?[sf]?)?\\s*$"},
+        "from": {"$ref": "#/$defs/time"},
+        "for": {"$ref": "#/$defs/time"},
+        "until": {"$ref": "#/$defs/until"},
+        "in": {"$ref": "#/$defs/time"},
+        "out": {"$ref": "#/$defs/time"},
+        "loop": {"type": "boolean"},
+        "pitch": {"type": "number", "exclusiveMinimum": 0},
+        "fx": {"enum": ["phone"]},
+        "label": {"type": "string"},
+        "note": {"$ref": "#/$defs/note"},
+        "reviewed": {"$ref": "#/$defs/reviewed"}
+      },
+      "not": {"anyOf": [{"required": ["crop", "from"]}, {"required": ["crop", "for"]}]}
+    },
+    "text": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": {"type": "string"},
+        "at": {"$ref": "#/$defs/time"},
+        "for": {"$ref": "#/$defs/time"},
+        "until": {"$ref": "#/$defs/until"},
+        "place": {"enum": ["top", "center", "bottom"]},
+        "size": {"type": "number", "exclusiveMinimum": 0},
+        "style": {"type": "string"},
+        "in": {"$ref": "#/$defs/time"},
+        "out": {"$ref": "#/$defs/time"},
+        "wiggle": {"type": "number", "minimum": 0},
+        "note": {"$ref": "#/$defs/note"},
+        "reviewed": {"$ref": "#/$defs/reviewed"}
+      }
+    }
+  }
+}

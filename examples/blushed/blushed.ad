@@ -1,0 +1,675 @@
+animdown: 1
+# Blushed animatic: one entry per shot, sounds placed relative to the shot start.
+# Animdown 1 (SPEC.md). Converted from blushed.animatic.yaml; its drawings and sounds live in the class repo.
+title: Blushed
+fps: 24
+size: 1920x1080
+sounds: ../../sound
+export: animatic/blushed-animatic-timing.mp4
+cut-labels: false   # no shot numbers in the export (Jin)
+ekonte: blushed-ekonte-proposed.pdf
+x-ekonte-template: ../codex-blank-sheet/blank-ekonte.html
+references: ../../references/characters
+# the film's look over the finished picture (FORMAT.md, Post): paper tooth, a soft vignette, moving grain, cream paper
+post: {paper: 0.1, vignette: 0.18, grain: 0.062, warm: 0.04, reviewed: false}   # look 4, grain 0.052 + 19% (Jin)
+styles:
+  title: {font: fonts/DarumadropOne-Regular.ttf, color: "#ffd6e0", x-blush-cheeks: true}   # the blush's two pink cheeks under the words
+about: >
+  Ena and Siho at a small train station, where their blushes form a
+  relationship before they manage to speak to each other.
+
+shots:
+  # the whole station, then the title BLUSHED over it as a text clip (the title screen)
+  - shot: A1
+    time: 8s
+    image: panels_drawn/A1.png
+    card: true
+    action: The whole station, then the title BLUSHED
+    reviewed: false
+    texts:
+      # Jin: halfway through, the title wiggles slightly, then fades away: three clips of the same words, end to end
+      - {at: 2s, for: 2s, text: BLUSHED, style: title, place: center, size: 120, reviewed: false}
+      - {at: 4s, for: 1s, text: BLUSHED, style: title, place: center, size: 120, wiggle: 3, reviewed: false}
+      - {at: 5s, for: 1s, text: BLUSHED, style: title, place: center, size: 120, out: 1, reviewed: false}
+    sounds:
+      - {at: 0, file: sfx/amb_wind_gentle_loop, level: -30, until: END+2, in: 2, out: 2.5, loop: true, reviewed: false}
+      - {at: 0, file: sfx/train_leaving_pixabay, level: -12, from: 41.5, until: 1+2.5, in: 0.3, out: 2.5, reviewed: false}
+
+  - shot: 1
+    time: 3s
+    image: panels_drawn/1.png
+    action: Siho alone on the bench with his phone
+    reviewed: false
+    sounds:
+      - {at: 0.8, file: sfx/dog_small_bark, level: -30, fx: phone}
+
+  - shot: 2
+    time: 2.5s
+    image: panels_drawn/2.png
+    action: Ena taps her card at the door
+    reviewed: false
+    sounds:
+      - {at: 0.3, file: sfx/beep_card_single, level: -14, reviewed: false}
+      - {at: 0.8, file: sfx/steps_heels_concrete, level: -16, from: 6.18, for: 1.7, out: 0.2, reviewed: false}
+      - {at: -0.94, file: sfx/steps_heels_concrete, level: -16, from: 6.18, for: 1.15, out: 0.1, label: approach, reviewed: false}
+
+  - shot: 3
+    time: 2s
+    image: panels_drawn/3.png
+    action: Walking, "hwaaa…"
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/steps_heels_concrete, level: -16, crop: 8.05-9.45, out: 0.3, reviewed: false}
+      - {at: 0.75, file: sfx/yawn_female, level: -8, from: 1.5, until: '5', in: 0.05, out: 0.05, reviewed: false}
+
+  - shot: 4
+    time: 2s
+    image: panels_drawn/4.png
+    action: Big stretch, "HWAAAA…"
+    reviewed: false
+
+  - shot: 5
+    time: 1.5s
+    image: panels_drawn/5.png
+    action: "\"hk!\", arms up"
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/soft_pop_right, level: -17.6, reviewed: false}
+      - {at: 0.7, file: sfx/hk_f_mini, level: -15, reviewed: false}
+
+  - shot: 6
+    time: 1.5s
+    image: panels_drawn/6.png
+    action: Siho
+    reviewed: false
+
+  # 7 in three (Jin): one second each, each with its own picture; the sound stays on 7 and runs over 7A and 7B
+  - shot: 7
+    time: 1s
+    image: panels_drawn/7.png
+    action: Siho
+    reviewed: false
+    sounds:
+      - {at: 0.1, file: sfx/magic_spell_pixabay, level: -14, until: 8+0.3, out: 0.5, label: falls for him, reviewed: false}
+
+  - shot: 7A
+    time: 1s
+    image: panels_drawn/7A.png
+    action: Siho
+    reviewed: false
+
+  - shot: 7B
+    time: 1s
+    image: panels_drawn/7B.png
+    action: Siho
+    reviewed: false
+
+  - shot: 8
+    time: 3.6s       # 80% longer (Jin, 2026-12-04; it was 2s), with room for her to steady her breath
+    image: panels_drawn/8.png
+    action: She ducks behind the door frame
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/whoosh_quick, level: -12, from: 0.18, for: 1.87, in: 0.01, reviewed: false}
+      - {at: 0.11, file: sfx/steps_heels_concrete, level: -16, crop: 8.05-8.85, out: 0.1, reviewed: false}
+      # Jin: Ena steadies her breath (숨고르기) once she is behind the door frame: two quick pants, then a "hoo" out.
+      # (First a deep breath in and a sigh; the deep inhale measured closer to sensual than to relieved, so it went.)
+      - {at: 1.4, file: sfx/breath_f_running_pant, level: -18, label: 'Ena: pant', reviewed: false}
+      - {at: 2.5, file: sfx/breath_f_blow_out, level: -16, label: 'Ena: hoo', reviewed: false}
+
+  - shot: 9
+    time: 2s
+    image: panels_drawn/9.png
+    action: Fixing her hair behind the door
+    reviewed: false
+    sounds:
+      - {at: 0.3, file: sfx/bag_wriggle_cloth, level: -20}
+
+  - shot: 10
+    time: 2.5s
+    image: panels_drawn/10.png
+    action: She steps out
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/steps_heels_concrete, level: -16, crop: 6.22-8.2, out: 0.3, reviewed: false}
+
+  - shot: 11
+    time: 2s
+    image: panels_drawn/11.png
+    action: "\"boing!\", she's blushing"
+    reviewed: false
+    sounds:
+      - {at: 0.2, file: sfx/soft_pop_right, level: -17.6}
+      - {at: 0.5, file: music/candidates/theme_meeting_the_family, level: -23.5, until: '16', in: 3, out: 0.3, label: M1 theme, reviewed: false}
+
+  - shot: 12
+    time: 2s
+    image: panels_drawn/12.png
+    action: "\"boing\", she flinches"
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/soft_pop_right, level: -17.6, reviewed: false}
+
+  - shot: 13
+    time: 2.5s
+    image: panels_drawn/13.png
+    action: She sits, two seats from him
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/blush_pop_tiny, level: -16, out: 0.2}   # Jin's pick in the inspector, 2026-12-04
+
+  - shot: 14
+    time: 2s
+    image: panels_drawn/14.png
+    action: She glances over
+    reviewed: false
+    sounds:
+      - {at: 0.3, file: sfx/dog_puppy_bark, level: -26, fx: phone}
+
+  - shot: 14A
+    time: 2s
+    image: panels_drawn/14A.png
+    action: INSERT, his phone, the funny animal video
+    note: "Mark: show his phone before we see the same thing on hers (pays off in 20A)"
+    reviewed: false
+    sounds:
+      - {at: -0.12, file: sfx/dog_puppy_bark, level: -20, fx: phone, reviewed: false}
+
+  - shot: 15
+    time: 1.5s
+    image: panels_drawn/15.png
+    action: "\"PFF!\", she laughs at his video"
+    reviewed: false
+    sounds:
+      - {at: 0.2, file: sfx/laugh_small_pixabay, level: -12, from: 0.08, reviewed: false}
+
+  - shot: 16
+    time: 1.5s
+    image: panels_drawn/16.png
+    action: Siho "!!!", a faint blush on his cheek (she doesn't see it)
+    note: "REDRAW: add a small, faint blush. Mark: show him blush early so we connect it to his blush later (47A)"
+    reviewed: false
+
+  - shot: 17
+    time: 1.5s
+    image: panels_drawn/17.png
+    action: She blushes, he looks
+    reviewed: false
+
+  - shot: 18
+    time: 2s
+    image: panels_drawn/18.png
+    action: He turns back
+    reviewed: false
+
+  - shot: 19
+    time: 2s
+    image: panels_drawn/19.png
+    action: "\"sigh\""
+    reviewed: false
+    sounds:
+      - {at: 0.2, file: sfx/sigh_female, level: -19, from: 2.1, for: 1.8, out: 0.4, reviewed: false}
+      - {at: 0, file: music/candidates/theme_meeting_the_family, level: -23.5, from: 16.5, for: 30.833, in: 0.5, out: 0.05, label: M1 theme, reviewed: false}
+
+  - shot: 20
+    time: 2s
+    image: panels_drawn/20.png
+    action: She takes out her phone
+    reviewed: false
+    sounds:
+      - {at: 0.5, file: sfx/bag_wriggle_cloth, level: -18}
+
+  - shot: 20A
+    time: 1.5s
+    image: panels_drawn/20A.png
+    action: INSERT, her phone, same channel, "boing!"
+    reviewed: false
+    sounds:
+      - {at: 0.1, file: sfx/soft_pop_right, level: -17.6}
+      - {at: 0.79, file: sfx/dog_puppy_bark, level: -22, from: 0.6, for: 0.7, out: 0.1, fx: phone, reviewed: false}
+
+  - shot: 21
+    time: 2s
+    image: panels_proposed/23_21_MS.png
+    action: She realises
+    reviewed: false
+    sounds:
+      - {at: 0.4, file: sfx/hk_f_woman, level: -15, reviewed: false}
+
+  - shot: 22
+    time: 2s
+    image: panels_proposed/24_22_MS.png
+    action: "\"Ah…\", reaching toward him"
+    reviewed: false
+
+  - shot: 23
+    time: 2.2s
+    image: panels_proposed/25_23_CU.png
+    action: Flushing, head drops
+    reviewed: false
+
+  - shot: 24
+    time: 1.75s
+    image: panels_proposed/26_24_CU.png
+    action: Cheeks swell
+    reviewed: false
+    sounds:
+      - {at: 0.6, file: sfx/swell_whistle_up, level: -17, reviewed: false}
+
+  - shot: 25
+    time: 1.5s
+    image: panels_proposed/27_25_CU.png
+    action: The blush pops off her face
+    reviewed: false
+    sounds:
+      - {at: 0.1, file: sfx/blush_pop_toony, level: -6, from: 0.25, reviewed: false}   # one pop (Jin): the file holds two, 0.26 s apart; this is its second, and the soft pop under it is gone
+
+  - shot: 25A
+    time: 1s
+    image: panels_drawn/25A.png
+    action: The blush arcs through the air toward the seat
+    note: "Mark: the blush sequence is rushed; add close-ups so it reads"
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/whoosh_quick, level: -16, reviewed: false}
+
+  - shot: 26
+    time: 2s
+    image: panels_proposed/28_26_MS.png
+    action: The blush lands on the seat between them
+    reviewed: false
+
+  - shot: 26A
+    time: 2s
+    image: panels_drawn/26A.png
+    action: CU, the blush on the seat, facing her, blocking the way to him
+    note: "Blush rule: it faces its owner and blocks; it never looks at him"
+    reviewed: false
+    sounds:
+      - {at: 0.4, file: sfx/tease_bleh, level: -15, pitch: 1.3, label: bleh, reviewed: false}   # its tongue is out: a small "bleh!" (Jin: the cute wiggle did not do it justice)
+
+  # 26B in three (Jin, for a blink): eyes open, six frames for the blink (Jin: twice as long), eyes open again (Jin: four times as long, 2.5 s).
+  # Each has its own copy of 26B's picture until it is drawn
+  - shot: 26B
+    time: 0.75s
+    image: panels_drawn/26B.png
+    action: CU, Ena, "what is that?!"
+    reviewed: false
+
+  - shot: 26B2
+    time: 0.25s
+    image: panels_drawn/26B2.png
+    action: CU, Ena, the blink
+    reviewed: false
+
+  - shot: 26B3
+    time: 2.5s
+    image: panels_drawn/26B3.png
+    action: CU, Ena, eyes open again
+    reviewed: false
+
+  - shot: 26C
+    time: 2s
+    image: panels_drawn/26C.png
+    action: Ena's phone goes "boing", the blush on the seat beside her sticks its tongue out
+    reviewed: false
+    sounds:
+      - {at: -0.12, file: sfx/boing_magnuswaker_phone, level: -8, label: phone boing, reviewed: false}   # a full boing, as from the phone (Jin: more iconic; the soft pop was 0.08 s, too short to notice)
+
+  - shot: 27
+    time: 2.5s
+    image: panels_proposed/29_27_MS.png
+    action: The blush stretches up like an excited puppy
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/blush_pull_stretch, level: -12, reviewed: false}   # the pull stretch alone (Jin: first only the wobble, then the stretch in its place)
+
+  - shot: 27A
+    time: 1.5s
+    image: panels_drawn/27A.png
+    action: Ena stands, the blush wriggles along the floor toward him
+    reviewed: false
+
+  - shot: 27B
+    time: 1.5s
+    image: panels_drawn/27B.png
+    action: She grabs it, but it stretches up tall toward him
+    reviewed: false
+    sounds:
+      - {at: 0.1, file: sfx/blush_pull_stretch, level: -10, reviewed: false}
+
+  # 27A and 27B again, quick: the blush keeps trying to reach him
+  - shot: 27A2
+    time: 0.5s
+    image: panels_drawn/27A2.png
+    action: Again, quick, the blush wriggles toward him
+    reviewed: false
+
+  - shot: 27B2
+    time: 0.5s
+    image: panels_drawn/27B2.png
+    action: Again, quick, it stretches up toward him
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/blush_pull_stretch, level: -12, from: 0.88, for: 0.62, in: 0.03, out: 0.08, reviewed: false}
+
+  # a third time, quicker still, and straight from the wriggle to the snap: no stretch-up panel and no stretch sound (Jin)
+  - shot: 27A3
+    time: 8f
+    image: panels_drawn/27A3.png
+    action: Again, quicker, the blush wriggles toward him
+    reviewed: false
+
+  - shot: 27C
+    time: 1.5s
+    image: panels_drawn/27C.png
+    action: It stretches right to his head, SNAP!
+    note: "Jin: something snaps and he hears it"
+    reviewed: false
+    sounds:
+      - {at: 0.1, file: sfx/blush_pop_mouth, level: -14, label: the snap he hears, reviewed: false}   # a light mouth pop (Jin: the rubber-band twang was like something heavy; soft stuff touching)
+      - {at: 0.5, file: sfx/hk_f_mini, level: -15, label: 'Ena: hk', reviewed: false}   # Jin: after the snap, her "hk!" from shot 5
+
+  - shot: 27D
+    time: 1.5s
+    image: panels_drawn/27D.png
+    action: She yanks it back, sweating; he turns and looks
+    reviewed: false   # no sound (Jin: remove it; the slime squish here was bad)
+
+  - shot: 28
+    time: 2.5s
+    image: panels_proposed/30_28_MS.png
+    action: She grabs it and stuffs it in her bag
+    reviewed: false
+    sounds:   # no sound on the grab itself (Jin: remove it); the bag and the zip stay
+      - {at: 0.6, file: sfx/bag_wriggle_cloth, level: -14}
+      - {at: 1.3, file: sfx/zipper_zip, level: -10}
+
+  # 29 in two (Jin): the innocent whistle, then the blush in her bag creeping left by itself and Ena seeing it ("HUH!").
+  # 29 is two seconds so the whistle (heard to 1.75 s) ends on the smile; 29A one second, with the bag's wriggle and her voice
+  - shot: 29
+    time: 2s
+    image: panels_proposed/31_29_MCU.png
+    action: Innocent smile, "~ ~ ~"
+    reviewed: false
+    sounds:
+      - {at: 0.1, file: sfx/whistle_innocent, level: -10}
+
+  - shot: 29A
+    time: 1s
+    image: panels_drawn/29A.png
+    action: "The bag creeps left on its own; Ena: \"HUH!\""
+    reviewed: false
+    sounds:
+      - {at: 0.45, file: sfx/huh_f_startled, level: -21, label: 'Ena: huh', reviewed: false}   # 6 dB down (Jin: lower)
+
+  - shot: 30
+    time: 2s
+    image: panels_drawn/30.png
+    action: The bag drags her sideways
+    reviewed: false
+    sounds:
+      # Jin: softer, and hop, hop, hop rather than one big jump (the dragged-body sound was tried and removed)
+      - {at: 0.3, file: sfx/boing_cute_bounce, level: -22, label: hop, reviewed: false}
+      - {at: 0.85, file: sfx/boing_cute_bounce, level: -22, pitch: 1.06, label: hop, reviewed: false}
+      - {at: 1.4, file: sfx/boing_cute_bounce, level: -22, pitch: 1.12, label: hop, reviewed: false}
+      - {at: 0, file: music/candidates/chase_what_is_he_up_to, level: -23.3, until: 40A-0.1, out: 0.05, label: M2 chase (hard cut on the thud), reviewed: false}   # the cut follows the thud, which Jin moved to just before 40A
+
+  - shot: 31
+    time: 2.5s
+    image: panels_drawn/31.png
+    action: Dragged to the doorway
+    reviewed: false
+    sounds:      # Jin: the three hops of 30 again here
+      - {at: 0.3, file: sfx/boing_cute_bounce, level: -22, label: hop, reviewed: false}
+      - {at: 0.85, file: sfx/boing_cute_bounce, level: -22, pitch: 1.06, label: hop, reviewed: false}
+      - {at: 1.4, file: sfx/boing_cute_bounce, level: -22, pitch: 1.12, label: hop, reviewed: false}
+
+  - shot: 32
+    time: 2.5s
+    image: panels_proposed/34_32_WS.png
+    action: At the doorway ("Boing!!" faint in the panel)
+    reviewed: false
+
+  - shot: 33
+    time: 2s
+    image: panels_proposed/35_33_MCU.png
+    action: She holds it up, determined
+    reviewed: false
+    sounds:
+      - {at: 0.5, file: sfx/angry_f_growly, level: -16, label: 'Ena: grr', reviewed: false}   # Jin: a girl getting angry; the grip squeak that was here is gone (his pick of the two)
+
+  - shot: 34
+    time: 1.5s
+    image: panels_proposed/36_34_CU.png
+    action: The blush on the floor by her foot
+    reviewed: false   # no sound (Jin: the pop here had no reason)
+
+  - shot: 35
+    time: 1.5s
+    image: panels_proposed/37_35_MCU.png
+    action: Arms up, done
+    reviewed: false
+
+  - shot: 36
+    time: 2s
+    image: panels_drawn/36.png
+    action: Walking back, the blush stuck under her shoe
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/blush_squishy_steps, level: -11, for: 2, out: 0.2}
+
+  - shot: 37
+    time: 1.5s
+    image: panels_proposed/39_37_CU.png
+    action: Her foot in the slime
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/blush_step_on_slug, level: -9}
+
+  - shot: 38
+    time: 2s
+    image: panels_drawn/38.png
+    action: Annoyed face
+    reviewed: false
+    sounds:
+      # Jin: Ena forcing her way through. A cuter one (effort_f_girl_small) read as erotic; Jin then chose this short one himself
+      - {at: 0.3, file: sfx/effort_f_noise_short, level: -14, label: 'Ena: nngh'}   # Jin's pick in the inspector, 2026-12-04
+
+  - shot: 39
+    time: 2s
+    image: panels_drawn/39.png
+    action: "\"stretch\""
+    reviewed: false
+    sounds:
+      # Jin: the stretch starts much earlier: 0.8 s before the cut, under the end of 38; its snap lands 0.5 s into 39
+      - {at: -0.8, file: sfx/blush_pull_stretch, level: -9, reviewed: false}
+
+  # 40 in two (Jin): 0.75 s each, 1.5 s in all as before; the sounds stay on 40 and run across both
+  - shot: 40
+    time: 0.75s
+    image: panels_proposed/42_40_WS.png
+    action: The slingshot back to the doorway
+    reviewed: false
+    sounds:      # Jin: the whoosh alone (the rubber-band twang and the slingshot were removed, 2026-12-04)
+      - {at: 0.05, file: sfx/whoosh, level: -9}
+
+  - shot: 40A
+    time: 0.75s
+    image: panels_drawn/40A.png
+    action: The slingshot back to the doorway (second half)
+    reviewed: false
+    sounds:
+      # Jin: the thud before the cut to 41 (it was on 41's first frame). He set it in the inspector: it starts 0.15 s before 40A
+      - {at: -0.15, file: sfx/thud, level: -4, from: 0.2}
+
+  # 41 longer with a slight cry (Jin; not crying out loud): a tiny whimper in the quiet after the chase
+  # (the sniffle before it and the plop were removed again: Jin, 2026-12-04)
+  # music's cut on the thud, before the chime
+  - shot: 41
+    time: 2.45s      # 30% shorter (Jin, 2026-12-04; it was 3.5s)
+    image: panels_drawn/41.png
+    action: Face down in the doorway
+    reviewed: false
+    sounds:
+      - {at: 0.25, file: sfx/cry_whimper_short, level: -22, label: tiny whimper}   # much earlier (Jin; it was at 2.5, he set 0.25 in the inspector)
+
+  - shot: 42
+    time: 2.5s   # 25% longer (Jin): station announcements run long in Japan
+    image: panels_drawn/42.png
+    action: The speaker, "train…"
+    reviewed: false
+    sounds:
+      # Jin: let it play to its end. The four-note chime used before (stn_chime_jp_four) is cut in its own file: the recording
+      # stops at 2.19 s with the last note still ringing. This one is four notes too and rings out (4.4 s, into 43).
+      - {at: 0.1, file: sfx/stn_chime_four_hall, level: -10, reviewed: false}
+
+  - shot: 43
+    time: 2.5s
+    image: panels_drawn/43.png
+    action: She picks up the blush; Siho stands with his bag
+    reviewed: false
+    sounds:
+      # Jin: they stand up and gather their things (the plop and the quiet footsteps here were removed earlier)
+      - {at: 0.2, file: sfx/stand_cloth_rustle, level: -14, label: standing up, reviewed: false}
+      - {at: 0.8, file: sfx/bag_backpack_move, level: -14, for: 1.7, out: 0.3, label: gathering the bag, reviewed: false}
+
+  - shot: 44
+    time: 2s
+    image: panels_drawn/44.png
+    action: Side by side at the platform edge
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/train_arrive, level: -26, from: 1, until: 47A, in: 1.5, out: 0.8}
+
+  - shot: 45
+    time: 2.5s
+    image: panels_drawn/45.png
+    action: Waiting
+    reviewed: false
+    sounds:
+      # Jin: Ena's small sigh as the shot begins (her sigh from 19)
+      - {at: 0.1, file: sfx/sigh_female, level: -19, from: 2.1, for: 1.8, out: 0.4, label: 'Ena: sigh', reviewed: false}
+
+  - shot: 46
+    time: 2s
+    image: panels_drawn/46.png
+    action: "\"!!!\", her blush peeks out of the bag"
+    reviewed: false
+    sounds:
+      - {at: -1, file: sfx/bag_wriggle_blanket, level: -14}
+      - {at: 0.15, file: sfx/blush_pop_tiny, level: -10}
+
+  - shot: 47A
+    time: 2s
+    image: panels_proposed/49_47A_CU.png
+    action: The two blushes see each other
+    reviewed: false
+    sounds:
+      - {at: 0.05, file: sfx/soft_pop_right, level: -17.6}   # the second pop, 0.7 s in, is gone (Jin: the extra pop in the middle; he wrote "41a", there is no 41A)
+
+  - shot: 47B
+    time: 1.5s
+    image: panels_drawn/47B.png
+    action: Ena sees it
+    reviewed: false
+
+  - shot: 47C
+    time: 1.5s
+    image: panels_proposed/51_47C_CU.png
+    action: Siho sees it
+    reviewed: false
+
+  - shot: 48
+    time: 3s
+    image: panels_drawn/48.png
+    action: They smile at each other; the blushes wiggle
+    reviewed: false
+    sounds:
+      - {at: 0.5, file: sfx/blush_cute_wiggle, level: -13}
+      - {at: 0.5, file: sfx/train_arrive, level: -10, from: 5, until: 50+2, in: 2, out: 1.5}
+      - {at: -0.57, file: music/candidates/end_promising_first_date, level: -18, from: 13.9, until: BLANK, in: 2, out: 3, label: M3 ending, reviewed: false}
+
+  - shot: 49
+    time: 5s   # 3s -> 5s: Jin asked for a longer train shot; the train rolls to a stop inside it
+    image: panels_drawn/49.png
+    action: Train arrives
+    reviewed: false
+    sounds:
+      - {at: 3.5, file: sfx/train_door_open, level: -11, from: 1.7, until: '50', out: 0.15, reviewed: false}
+
+  - shot: 50
+    time: 2.5s
+    image: panels_drawn/50.png
+    action: The two of them in the window
+    reviewed: false
+    sounds:
+      - {at: 0.2, file: sfx/train_door_close_chime, level: -11}
+
+  - shot: 51
+    time: 3s
+    image: panels_drawn/51.png
+    action: Train leaves
+    reviewed: false
+    sounds:
+      - {at: 0, file: sfx/train_leave, level: -11, crop: 2-6.5, out: 2.5}
+
+  - shot: 52
+    time: 2.45s   # 30% shorter (Jin); was 3.5 s
+    image: panels_drawn/52.png
+    action: The two blushes left on the platform
+    reviewed: false   # no sound (Jin: the same wiggle twice; remove both)
+
+  - shot: 53
+    time: 5s
+    image: panels_drawn/53.png
+    action: The full station and the title BLUSHED
+    reviewed: false
+    sounds:
+      - {at: -0.15, file: sfx/soft_pop_right, level: -17.6, reviewed: false}   # just before the cut to 53 (Jin); was 1.5 s into it
+
+  # after the film, as the Final Presentation asks: the credits, one second of blank white, then each design image alone
+  - shot: END
+    time: 5s
+    in: 0.5s
+    out: 0.5s
+    image: cards/credits.png
+    card: true
+    action: Credits; the music runs on under them
+    reviewed: false
+
+  - shot: PRODUCED
+    time: 3s
+    in: 0.5s
+    out: 0.5s
+    image: cards/produced.png
+    card: true
+    action: Produced in the De Anza College Film/TV Department
+    reviewed: false
+
+  - shot: BLANK
+    time: 1s
+    in: 0.5s
+    out: 0.5s
+    image: cards/blank.png
+    card: true
+    action: One second of white after the film (the film is on white paper)
+    reviewed: false
+
+  - shot: MODEL
+    time: 6s
+    in: 0.5s
+    out: 0.5s
+    image: cards/characters.png
+    card: true
+    action: Model sheet, Ena and Siho (Jin's)
+    reviewed: false
+
+  - shot: BG
+    time: 5s
+    in: 0.5s
+    out: 0.5s
+    image: cards/background.png
+    card: true
+    action: Background design, the station (Jin's sketch)
+    reviewed: false

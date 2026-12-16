@@ -1,0 +1,48 @@
+# Animdown
+
+**A film, written down.** Animdown is a way to write an animated film as text: its cuts in order, how long each
+lasts, which drawing it shows, what happens, and which sounds and words play over it. A compiler turns the file
+into the film. The drawings are not in the file; people make them, and the file refers to them.
+
+Markdown is a text file with conventions. Animdown is a YAML file with conventions, saved as `.ad`:
+
+```yaml
+animdown: 1
+title: Blushed
+fps: 24
+shots:
+  - shot: 2
+    time: 2.5s
+    image: panels_drawn/2.png
+    action: Ena taps her card at the door
+    sounds:
+      - {at: 0.3, file: sfx/beep_card_single, level: -14}
+      - {at: -0.94, file: sfx/steps_heels_concrete, level: -16, from: 6.18, for: 1.15, out: 0.1}
+```
+
+- [`SPEC.md`](SPEC.md): Animdown 1, the specification.
+- [`schema/animdown-1.schema.json`](schema/animdown-1.schema.json): its JSON Schema.
+- [`examples/blushed/blushed.ad`](examples/blushed/blushed.ad): *Blushed*, a 2:50 animatic, the first
+  conformance file. Its drawings and sounds are not in this repository.
+- [`tools/check.py`](tools/check.py): checks a file against the spec.
+
+```sh
+uv run --with pyyaml --with jsonschema python tools/check.py examples/blushed/blushed.ad
+```
+
+## Why
+
+An animated film is made of decisions: which drawing, for how long, which sound lands where. They usually live
+inside an editing program's project file, where no other tool, person or agent can read them, and where they
+disappear when the program does. Animdown keeps them in a plain file that any program can read, any person can
+review line by line, and that will still open in twenty years.
+
+Animdown came out of making *Blushed* in Fall 2026, where the whole film lived in one YAML file that a person
+and an agent both edited, and a compiler turned into the animatic.
+
+## License
+
+The specification and schema are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the
+tools under the [Apache License 2.0](LICENSE).
+
+Animdown is made by Jin ([@kndlt](https://github.com/kndlt)).
