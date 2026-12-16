@@ -2,7 +2,7 @@
 
 Animdown is a way to write a film down as text. An Animdown file lists a film's cuts in order and says, for each
 one, how long it lasts, which drawing it shows, what happens in it, and which sounds and words play over it. A
-compiler turns the file into the film (an MP4, an e-konte storyboard, credits). The drawings themselves are not in
+renderer turns the file into the film (an MP4, an e-konte storyboard, credits). The drawings themselves are not in
 the file: it refers to them by path, and they are made by people.
 
 Markdown is a text file with conventions; Animdown is a YAML file with conventions. Any YAML or JSON parser
@@ -11,7 +11,8 @@ film for a long time.
 
 Animdown grew out of the `.animatic.yaml` file of *Blushed* (De Anza College, FTV D072G, Fall 2026), a 2:50
 animatic. [`examples/blushed/blushed.ad`](examples/blushed/blushed.ad) is that film in Animdown 1 and is the
-first conformance file: every Animdown 1 reader must accept it.
+first conformance file: every Animdown 1 reader must accept it. [`tools/render.py`](tools/render.py) is the
+reference renderer: it renders an Animdown file to an MP4, the way a Markdown renderer turns `.md` into HTML.
 
 The words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
@@ -20,13 +21,15 @@ The words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 - **Extension.** `.ad` (for example `blushed.ad`). Readers MUST NOT rely on the extension: a file is identified
   by its first line (below). Readers SHOULD accept any extension a past version of this spec named.
 - **Encoding.** UTF-8, without a byte order mark.
-- **First line.** The first line of the file is exactly `animdown: 1`. The number is the major version of this
-  spec the file follows. A file written as JSON instead (see below) has a top-level member `"animdown": 1`.
+- **First line.** The first line of the file is exactly `animdown: 1`, with nothing after it. The number is the
+  major version of this spec the file follows. A file written as JSON instead (see below) starts with `{` and has a
+  top-level member `"animdown": 1`.
 - **Data model.** The file's meaning is defined on the JSON data model: objects, arrays, strings, numbers,
   booleans. YAML is the preferred way to write it, for people. Because JSON is valid YAML 1.2, a program MAY
   write an Animdown file as JSON, and it is still a valid Animdown file.
-- **Paths.** Every path in the file is relative to the file's own folder, written with `/`, unless a field says
-  otherwise (sound files are relative to `sounds`).
+- **Paths.** Every path in the file is relative to the file's own folder, unless a field says otherwise (sound
+  files are relative to `sounds`). Paths use `/` between folders, never `\`, and never start with `/` or a drive
+  letter.
 
 ### 1.1 The YAML subset
 
@@ -40,10 +43,15 @@ the same everywhere:
    could read as something else (see §2.2 for ids).
 3. **Times carry a unit or are plain seconds** (§2.1). A time is never written `1:30`: YAML 1.1 parsers read that
    as the number 90.
-4. **One clip per line.** A sound or text clip is written as one flow mapping on one line
+4. **One clip per line.** A sound or text clip SHOULD be written as one flow mapping on one line
    (`- {at: 0.3, file: sfx/beep, level: -14}`), so a change to a clip is a change to one line.
 5. **Comments are allowed but are not part of the film.** A tool that rewrites the file MAY drop them. A decision
    that must survive belongs in a `note` field (shots, sounds and texts have one).
+6. **No key twice** in one object. Readers MUST reject a file that repeats a key.
+7. **Only JSON values.** Numbers are finite (no `.inf` or `.nan`) and are written without leading zeros (`10`, not
+   `010`, which YAML 1.1 reads as 8); booleans are written `true` and `false`, nothing else (`yes` is a boolean in
+   YAML 1.1 and a string in 1.2); keys are strings; nothing is a date (`2026-12-16` must be quoted). Readers MUST
+   reject anything else.
 
 ## 2. Values
 
@@ -83,13 +91,14 @@ The top level of the file is an object.
 | `animdown` | integer | The spec's major version. Required, first. | |
 | `title` | string | The film's name. | the file name |
 | `about` | string | What the film is, in a few sentences. | |
-| `fps` | integer | Frames per second. Every time snaps to whole frames at this rate. | `24` |
+| `fps` | integer | Frames per second. Each cut lasts a whole number of frames at this rate (§4.1). | `24` |
 | `size` | string | Picture size, `WxH`: `1920x1080`. | `1920x1080` |
 | `sounds` | path | The folder sound `file` paths are relative to. | the file's folder |
 | `references` | path or list of paths | Pictures to draw from (character sheets): image files or folders of them. | |
 | `cut-labels` | boolean | Draw each shot's id in the corner of the compiled picture. | `true` |
 | `post` | object | The film's look over the finished picture (§7). | none |
 | `styles` | object | Named text styles (§6.1). | |
+| `requires` | array of strings | Features a renderer must support to render this film (§9). Animdown 1 defines none. | |
 | `export` | path | Where the compiled MP4 goes. | `<name>.mp4` beside the file |
 | `ekonte` | path | Where the compiled e-konte PDF goes. | `<name>-ekonte.pdf` beside the file |
 | `shots` | array | The cuts, in order (§4). Required. | |
@@ -102,7 +111,7 @@ The top level of the file is an object.
 |---|---|---|
 | `shot` | id | The cut's id (§2.2). Required. |
 | `time` | time | How long the cut lasts; at least one frame. Required. |
-| `image` | path | The drawing the cut shows. |
+| `image` | path | The drawing the cut shows: scaled to fit the picture whole, centred, on white paper. Without `image`, the cut is blank paper. |
 | `action` | string | What happens (the e-konte's ACTION column). |
 | `dialogue` | array | Lines spoken, each `{NAME: line}` or a plain string (the e-konte's DIALOGUE column). |
 | `note` | string | A production note: a decision and its reason. Not shown in the film. |
@@ -116,6 +125,17 @@ The top level of the file is an object.
 A cut starts where the previous one ends. Times inside a cut (`at`) are measured from its start, so retiming an
 earlier cut moves everything in the later ones with them.
 
+### 4.1 Timing
+
+- **Cuts are whole frames.** A cut lasts `time × fps` frames, rounded to the nearest whole number, halves to the
+  even one (`2.5f` is 2 frames, `3.5f` is 4). The result MUST be at least 1. A cut starts on the frame where the
+  previous one ends: the film's frames are the sum of each cut's rounded frames.
+- **Clips are not snapped.** A sound or text clip starts at its cut's start plus `at`, in seconds, and is placed to
+  the millisecond or better; it does not snap to frames.
+- **Clips are cut to the film.** The part of a clip before the film's start or after its end is not played or shown.
+- **A clip's end comes after its start.** `for` is more than 0; a `crop` ends after it starts; an `until` that
+  resolves to a moment at or before the clip's start is an error.
+
 ## 5. Sounds
 
 Each sound clip is an object, written on one line.
@@ -128,7 +148,7 @@ Each sound clip is an object, written on one line.
 | `crop` | string | Which part of the file plays: `"41.5-49"` (from 41.5 s to 49 s) or `"41.5-"` (to the end). Times in it follow §2.1. |
 | `from` | time | Where in the file it starts. |
 | `for` | time | How long it plays. |
-| `until` | string | It plays until a point in the film (below); overrides `for`. |
+| `until` | string | It plays until a point in the film (below); overrides `for` and the end of a `crop` (the crop's start still applies). |
 | `in`, `out` | time | Fade in and fade out. `out` fades the clip's end as set by `for`, `crop` with an end, or `until`; on a clip that plays its file to the end, `out` has no effect. |
 | `loop` | boolean | Repeat the file; needs `for` or `until`. |
 | `pitch` | number | Speed and pitch ratio: `1.19` plays it 19% faster and higher. |
@@ -137,11 +157,13 @@ Each sound clip is an object, written on one line.
 | `note` | string | A decision and its reason. |
 | `reviewed` | boolean | `false`: not approved yet (§8). |
 
-A clip uses either `crop` or `from`/`for`, not both.
+A clip uses either `crop` or `from`/`for`, not both. A renderer that can't find a clip's file MUST say so; it MAY render the film
+without that clip (a film shared without sounds whose licences forbid it still renders).
 
 **`until`.** A point in the film: `end` (the end of the film), a cut's id (the moment that cut starts), or either
 of those plus or minus a time: `50+2`, `40A-0.1`, `END+2`. Because it names a cut rather than a number of seconds,
-it follows retimes.
+it follows retimes. Inside `until` and `crop`, a number without a unit is seconds (`50+2` is two seconds after cut
+50 starts).
 
 ## 6. Text clips
 
@@ -153,7 +175,7 @@ with every other key at its default).
 | `text` | string | The words; `\n` starts a new line. Required. |
 | `at` | time | When it appears, from the start of its cut. Default `0`. |
 | `for` | time | How long it shows. |
-| `until` | string | It shows until a point in the film (§5). Without `for` or `until`, it shows to the end of its cut. |
+| `until` | string | It shows until a point in the film (§5); overrides `for`. Without `for` or `until`, it shows to the end of its cut. |
 | `place` | string | `top`, `center` or `bottom`. Default `center`. |
 | `size` | number | Letter height in pixels at 1080 lines. Default `100`. |
 | `style` | string | A style's name (§6.1). Default `plain`. |
@@ -170,17 +192,21 @@ A text that changes while it shows is several clips one after another.
 
 ```yaml
 styles:
-  title: {font: fonts/DarumadropOne-Regular.ttf, color: "#ffd6e0"}
+  title: {font: fonts/DarumadropOne-Regular.ttf, color: "#ffd6e0", under: title-cheeks.png, under-size: 0.27}
 ```
 
 | Key | Type | Meaning |
 |---|---|---|
 | `font` | path | A font file (`.ttf`, `.otf`) that comes with the film. |
 | `color` | string | The letters' colour, `#rrggbb`. Default white. |
+| `under` | path | A picture (PNG with transparency) drawn centred under the words, its top at the bottom of the last line (a line is 1.18 × `size` tall), such as a mark or a flourish. |
+| `under-size` | number | The `under` picture's height, as a share of the text's `size`. Default `0.25`. |
 
-Every film has the style `plain`: white letters with a dark outline in the compiler's default typeface. A film
-that needs its text to look the same everywhere names a font file, since a font installed on one computer is
-missing on another. A text whose `style` is not defined is an error.
+Letters always have a dark outline, so they read on any picture. Every film has the style `plain`: white letters in
+the renderer's default typeface. `plain` can't be redefined. A film that needs its text to look the same everywhere
+names a font file, since a font installed on one computer is missing on another. A text whose `style` is not
+defined is an error. Style names are any text; they are names, not fields, so §9's rules about keys don't apply
+to them (the same holds for the speakers' names in `dialogue`).
 
 ## 7. Post: the film's look
 
@@ -199,8 +225,9 @@ post: {paper: 0.1, vignette: 0.18, grain: 0.062, warm: 0.04}
 | `reviewed` | `false`: not approved yet (§8). |
 
 A cut's `post` overrides these keys for that cut only; `post: false` turns the look off there. On a cut with a
-look, fades (`in`, `out`) go to the paper rather than to pure white. The exact pixels are the compiler's: the
-spec fixes what each value asks for, not an algorithm.
+look, fades (`in`, `out`) go to the paper rather than to pure white. The spec fixes what each value asks for, not
+an algorithm. A renderer SHOULD render the same file to the same pixels every time (the reference renderer seeds
+its paper and grain).
 
 ## 8. Review
 
@@ -215,6 +242,11 @@ approves by removing the field or setting it to `true`; rejecting means undoing 
 - **Unknown keys.** A reader of version 1 that meets a key this spec doesn't define, without `x-`, MUST keep it
   when it rewrites the file and MUST NOT fail because of it: it may come from a later minor revision. A checker
   SHOULD report it, since it may be a typo.
+- **Features that change the film.** An unknown key is safe to ignore only if ignoring it leaves the film the same.
+  A later revision that adds something a renderer must draw or play (an exposure sheet, say) also gives it a name,
+  and a file that uses it lists that name in `requires`. A renderer MUST refuse to render a file that requires a
+  feature it doesn't support, rather than render a different film. Readers that don't render (checkers, editors)
+  MAY go on.
 
 ## 10. Versions
 
@@ -224,8 +256,10 @@ approves by removing the field or setting it to `true`; rejecting means undoing 
   never reused for something else.
 - A reader for a later major version MUST still read every earlier one, upgrading it step by step (1 to 2, then 2
   to 3) when it loads.
-- `examples/` holds conformance files. Every reader of a version MUST accept them, and a compiler MUST compile them
-  to the same film, frame for frame and sample for sample, as long as their drawings and sounds are unchanged.
+- `examples/` holds conformance files. Every reader of a version MUST accept them, and a renderer MUST render them
+  to the same film: the same number of frames in every cut, every clip starting and ending at the same
+  millisecond, the same drawings, words and sounds. Its pixels and samples SHOULD match the reference renderer's
+  closely; they need not match exactly, since the post look (§7) is drawn by each renderer's own algorithm.
 
 ## 11. Not in Animdown 1
 

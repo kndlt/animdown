@@ -13,7 +13,7 @@ references: references
 # the film's look over the finished picture (FORMAT.md, Post): paper tooth, a soft vignette, moving grain, cream paper
 post: {paper: 0.1, vignette: 0.18, grain: 0.062, warm: 0.04, reviewed: false}   # look 4, grain 0.052 + 19% (Jin)
 styles:
-  title: {font: fonts/DarumadropOne-Regular.ttf, color: "#ffd6e0", x-blush-cheeks: true}   # the blush's two pink cheeks under the words
+  title: {font: fonts/DarumadropOne-Regular.ttf, color: "#ffd6e0", under: title-cheeks.png, under-size: 0.27}   # the blush's two pink cheeks under the words
 about: >
   Ena and Siho at a small train station, where their blushes form a
   relationship before they manage to speak to each other.

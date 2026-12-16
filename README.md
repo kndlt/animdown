@@ -1,8 +1,8 @@
 # Animdown
 
 **A film, written down.** Animdown is a way to write an animated film as text: its cuts in order, how long each
-lasts, which drawing it shows, what happens, and which sounds and words play over it. A compiler turns the file
-into the film. The drawings are not in the file; people make them, and the file refers to them.
+lasts, which drawing it shows, what happens, and which sounds and words play over it. A renderer turns the file
+into the film, the way a Markdown renderer turns `.md` into HTML or PDF. The drawings are not in the file; people make them, and the file refers to them.
 
 Markdown is a text file with conventions. Animdown is a YAML file with conventions, saved as `.ad`:
 
@@ -25,10 +25,16 @@ shots:
 - [`examples/blushed/blushed.ad`](examples/blushed/blushed.ad): *Blushed*, a 2:50 animatic, the first
   conformance file, with its drawings and sounds (all but seven sounds whose licences don't allow it).
 - [`tools/check.py`](tools/check.py): checks a file against the spec.
+- [`tools/render.py`](tools/render.py): the reference renderer, `.ad` to `.mp4` (or `.wav` for the sound alone).
+  Needs ffmpeg.
 
 ```sh
 uv run --with pyyaml --with jsonschema python tools/check.py examples/blushed/blushed.ad
+uv run --with pyyaml --with pillow --with numpy python tools/render.py examples/blushed/blushed.ad blushed.mp4
 ```
+
+The *Blushed* example renders without the seven sounds it can't include; with them, it renders the film as it
+was presented, with the same sound to the sample.
 
 ## Why
 
@@ -38,7 +44,7 @@ disappear when the program does. Animdown keeps them in a plain file that any pr
 review line by line, and that will still open in twenty years.
 
 Animdown came out of making *Blushed* in Fall 2026, where the whole film lived in one YAML file that a person
-and an agent both edited, and a compiler turned into the animatic.
+and an agent both edited, and a compiler turned into the animatic. `tools/render.py` is that compiler.
 
 ## License
 

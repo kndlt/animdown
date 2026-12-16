@@ -5,6 +5,7 @@
 Prints errors (the file breaks the spec) and warnings (probably a mistake), and exits 1 if any file has an error.
 """
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -14,9 +15,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = json.loads((ROOT / "schema" / "animdown-1.schema.json").read_text())
-YAML_WORDS = {"y", "n", "yes", "no", "on", "off", "true", "false", "null"}
-ID = re.compile(r"[A-Za-z0-9_.]+")
 UNTIL = re.compile(r"([A-Za-z0-9_.]+?)(?:([+-])([0-9]+(?:\.[0-9]+)?[sf]?))?")
+JSON_NUMBER = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?")
 KNOWN = {
     "film": set(SCHEMA["properties"]),
     "shot": set(SCHEMA["$defs"]["shot"]["properties"]),
@@ -26,96 +26,182 @@ KNOWN = {
     "style": set(SCHEMA["$defs"]["style"]["properties"]),
 }
 
-
-def plain_id_ok(v):
-    """Section 2.2: an id may go unquoted only if YAML 1.1 and 1.2 both read it as text, or it is a whole number
-    without leading zeros."""
-    if re.fullmatch(r"0|[1-9][0-9]*", v):
-        return True
-    if v.lower() in YAML_WORDS or "_" in v or "." in v:
-        return False
-    if re.fullmatch(r"[+-]?[0-9]+([eE][+-]?[0-9]+)?", v) or re.fullmatch(r"0[xob][0-9a-fA-F]+", v):
-        return False
-    return isinstance(yaml.safe_load(v), str)
+# How YAML 1.2's core schema reads a plain scalar. PyYAML reads YAML 1.1; a value both read the same way is portable.
+CORE_12 = [
+    ("null", re.compile(r"~|null|Null|NULL|")),
+    ("bool", re.compile(r"true|True|TRUE|false|False|FALSE")),
+    ("int", re.compile(r"[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+")),
+    ("float", re.compile(r"[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?|[-+]?\.(inf|Inf|INF)|\.nan|\.NaN|\.NAN")),
+]
+TAG_11 = {"tag:yaml.org,2002:null": "null", "tag:yaml.org,2002:bool": "bool", "tag:yaml.org,2002:int": "int",
+          "tag:yaml.org,2002:float": "float", "tag:yaml.org,2002:str": "str", "tag:yaml.org,2002:timestamp": "date"}
 
 
-def check(path):
-    errors, warnings = [], []
-    text = Path(path).read_text(encoding="utf-8")
-    if text.startswith("﻿"):
-        errors.append("starts with a byte order mark")
-    if text.split("\n", 1)[0].rstrip() != "animdown: 1":
-        errors.append("the first line must be exactly 'animdown: 1'")
+def kind_12(v):
+    return next((k for k, rx in CORE_12 if rx.fullmatch(v)), "str")
 
-    # Section 1.1: no anchors, aliases, tags, merge keys or multiple documents.
-    docs = 0
-    for tok in yaml.scan(text):
+
+def seconds(v, fps):
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return float(v)
+    m = re.fullmatch(r"([+-]?[0-9]+(?:\.[0-9]+)?)([sf])", str(v).strip())
+    return float(m.group(1)) / (fps if m.group(2) == "f" else 1) if m else None
+
+
+def frames(v, fps):
+    """SPEC 4.1: a cut is whole frames, rounded to the nearest, halves to the even one."""
+    m = re.fullmatch(r"([+-]?[0-9]+(?:\.[0-9]+)?)f", v.strip()) if isinstance(v, str) else None
+    return round(float(m.group(1))) if m else round(seconds(v, fps) * fps)
+
+
+def part(v):
+    """A time inside until or crop: a bare number there is seconds."""
+    return v if v[-1:] in ("s", "f") else v + "s"
+
+
+def load_json(text, errors):
+    def pairs(items):
+        seen = set()
+        for k, _ in items:
+            if k in seen:
+                errors.append(f"the key {k!r} appears twice in one object")
+            seen.add(k)
+        return dict(items)
+
+    def bad_constant(c):
+        raise ValueError(f"{c} is not a JSON number")
+
+    try:
+        return json.loads(text, object_pairs_hook=pairs, parse_constant=bad_constant)
+    except ValueError as e:
+        errors.append(f"not valid JSON: {e}")
+
+
+def load_yaml(text, errors, warnings):
+    """Section 1.1, on the YAML as written: no anchors, aliases, tags, merge keys or second documents; no key twice;
+    keys are strings; every plain value reads the same in YAML 1.1 and 1.2 and is a JSON value."""
+    try:
+        tokens = list(yaml.scan(text))
+        node = yaml.compose(text)
+    except yaml.YAMLError as e:
+        errors.append(f"not valid YAML (or more than one document): {e}")
+        return None
+    for tok in tokens:
         if isinstance(tok, (yaml.AnchorToken, yaml.AliasToken)):
             errors.append(f"line {tok.start_mark.line + 1}: anchors and aliases are not allowed")
         elif isinstance(tok, yaml.TagToken):
             errors.append(f"line {tok.start_mark.line + 1}: tags are not allowed")
-        elif isinstance(tok, yaml.DocumentStartToken):
-            docs += 1
-    if docs > 1:
+    if sum(isinstance(t, yaml.DocumentStartToken) for t in tokens) > 1:
         errors.append("only one document is allowed")
 
-    # Plain scalars, as written: ids that need quotes, and times written like 1:30.
-    def walk(node, key=None):
-        if isinstance(node, yaml.MappingNode):
-            for k, v in node.value:
-                if k.value == "<<":
+    def scalar(n, path, is_key=False):
+        line = f"line {n.start_mark.line + 1}"
+        if n.style is not None:                          # quoted, or a block scalar: always a string
+            return
+        k11, k12 = TAG_11.get(n.tag, "str"), kind_12(n.value)
+        if is_key and k11 != "str":
+            errors.append(f"{line}: the key {n.value!r} must be quoted: keys are strings")
+        elif k11 != k12 or k11 == "date":
+            hint = "; write times as 90s or 2160f" if ":" in n.value else ""
+            errors.append(f"{line}: {n.value!r} reads differently in YAML 1.1 and 1.2: quote it{hint} (section 1.1)")
+        elif k11 == "bool" and n.value not in ("true", "false"):
+            errors.append(f"{line}: write booleans as true or false, not {n.value!r}")
+        elif k11 in ("int", "float") and not JSON_NUMBER.fullmatch(n.value):
+            errors.append(f"{line}: {n.value!r} is not a plain JSON number (no leading zeros, inf or nan); "
+                          "quote it if it is text")
+        elif len(path) == 3 and path[0] == "shots" and path[2] == "shot" and k11 != "str" and not re.fullmatch(r"0|[1-9][0-9]*", n.value):
+            errors.append(f"{line}: shot {n.value!r} must be quoted (section 2.2)")
+
+    def walk(n, path):
+        if isinstance(n, yaml.MappingNode):
+            clip = len(path) == 4 and path[0] == "shots" and path[2] in ("sounds", "texts")
+            if clip and not n.flow_style:
+                warnings.append(f"line {n.start_mark.line + 1}: write a clip as one flow mapping on one line")
+            seen = set()
+            for k, v in n.value:
+                if k.tag == "tag:yaml.org,2002:merge" or k.value == "<<":
                     errors.append(f"line {k.start_mark.line + 1}: merge keys are not allowed")
-                walk(v, k.value)
-        elif isinstance(node, yaml.SequenceNode):
-            for v in node.value:
-                walk(v, key)
-        elif isinstance(node, yaml.ScalarNode) and node.style is None:
-            line = node.start_mark.line + 1
-            if key in ("shot", "until"):
-                head = UNTIL.fullmatch(node.value).group(1) if key == "until" and UNTIL.fullmatch(node.value) else node.value
-                if node.value == head and not plain_id_ok(node.value):
-                    errors.append(f"line {line}: {key} {node.value!r} must be quoted (section 2.2)")
-            if re.fullmatch(r"[0-9]+:[0-9]+(:[0-9]+)?(\.[0-9]+)?", node.value):
-                errors.append(f"line {line}: {node.value!r} reads as base-60 in YAML 1.1; write times as 90s or 2160f")
+                if isinstance(k, yaml.ScalarNode):
+                    scalar(k, path, is_key=True)
+                    if k.value in seen:
+                        errors.append(f"line {k.start_mark.line + 1}: the key {k.value!r} appears twice")
+                    seen.add(k.value)
+                walk(v, path + [k.value if isinstance(k, yaml.ScalarNode) else "?"])
+        elif isinstance(n, yaml.SequenceNode):
+            for i, v in enumerate(n.value):
+                walk(v, path + [i])
+        elif isinstance(n, yaml.ScalarNode):
+            scalar(n, path)
 
-    walk(yaml.compose(text))
+    if node is not None:
+        walk(node, [])
+    if errors:
+        return None
+    return yaml.safe_load(text)
 
+
+def check(path):
+    errors, warnings = [], []
     try:
-        doc = yaml.safe_load(text)
-    except yaml.YAMLError as e:
-        return errors + [f"not valid YAML: {e}"], warnings
-    for e in sorted(jsonschema.Draft202012Validator(SCHEMA).iter_errors(doc), key=lambda e: list(e.path)):
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        return [f"can't read it as UTF-8 text: {e}"], warnings
+    if text.startswith("﻿"):
+        return ["starts with a byte order mark"], warnings
+    if text.lstrip().startswith("{"):                   # a file written as JSON (section 1)
+        doc = load_json(text, errors)
+        if isinstance(doc, dict) and doc.get("animdown") != 1:
+            errors.append('a JSON file needs the top-level member "animdown": 1')
+    else:
+        if text.split("\n", 1)[0] != "animdown: 1":
+            errors.append("the first line must be exactly 'animdown: 1'")
+        doc = load_yaml(text, errors, warnings)
+    if errors or doc is None:
+        return errors or ["the file is empty"], warnings
+
+    schema_errors = sorted(jsonschema.Draft202012Validator(SCHEMA).iter_errors(doc), key=lambda e: list(e.path))
+    for e in schema_errors:
         errors.append(f"{'/'.join(map(str, e.path)) or '(top)'}: {e.message}")
-    if not isinstance(doc, dict) or not isinstance(doc.get("shots"), list):
+    if errors:                                          # the rules below assume the shapes the schema checks
         return errors, warnings
 
     def unknown(obj, kind, where):
         if isinstance(obj, dict):
             for k in obj:
-                if k not in KNOWN[kind] and not str(k).startswith("x-"):
+                if k not in KNOWN[kind] and not k.startswith("x-"):
                     warnings.append(f"{where}: unknown key {k!r} (a typo, or from a later revision?)")
 
     unknown(doc, "film", "(top)")
     unknown(doc.get("post"), "post", "post")
-    styles = {"plain"} | set(doc.get("styles") or {})
     for name, st in (doc.get("styles") or {}).items():
         unknown(st, "style", f"styles/{name}")
+    for r in doc.get("requires") or []:
+        warnings.append(f"requires {r!r}: Animdown 1 defines no such feature, so a renderer will refuse this file")
+    styles = {"plain"} | set(doc.get("styles") or {})
+    fps = doc.get("fps", 24)
 
-    ids = []
+    T, at, seen = {}, 0, set()                          # each shot's start, in seconds (section 4.1)
     for s in doc["shots"]:
-        if isinstance(s, dict) and "shot" in s:
-            ids.append(str(s["shot"]))
-    seen = set()
-    for i in ids:
-        if i in seen:
-            errors.append(f"shot {i}: the id is used twice")
-        seen.add(i)
-    idset = set(ids)
+        sid = str(s["shot"])
+        if sid in seen:
+            errors.append(f"shot {sid}: the id is used twice")
+        seen.add(sid)
+        n = frames(s["time"], fps)
+        if n < 1:
+            errors.append(f"shot {sid}: time {s['time']!r} is {n} frames at {fps} fps; a cut is at least one frame")
+        T.setdefault(sid, at / fps)
+        at += max(n, 0)
+    total = at / fps
+
+    def point(until):
+        m = UNTIL.fullmatch(str(until))
+        if not m or (m.group(1) != "end" and m.group(1) not in T):
+            return None
+        base = total if m.group(1) == "end" else T[m.group(1)]
+        return base + (seconds(part(m.group(2) + m.group(3)), fps) if m.group(2) else 0)
 
     for s in doc["shots"]:
-        if not isinstance(s, dict):
-            continue
-        sid = str(s.get("shot"))
+        sid = str(s["shot"])
         unknown(s, "shot", f"shot {sid}")
         if isinstance(s.get("post"), dict):
             unknown(s["post"], "post", f"shot {sid} post")
@@ -125,12 +211,31 @@ def check(path):
                     continue
                 where = f"shot {sid} {kind} #{n}"
                 unknown(c, kind, where)
+                start = T[sid] + seconds(c.get("at", 0), fps)
+                end = None
+                if "for" in c:
+                    if seconds(c["for"], fps) <= 0:
+                        errors.append(f"{where}: for must be more than 0")
+                    end = start + seconds(c["for"], fps)
+                if "crop" in c:
+                    a, _, b = c["crop"].partition("-")
+                    if b.strip():
+                        if seconds(part(b.strip()), fps) <= seconds(part(a.strip()), fps):
+                            errors.append(f"{where}: crop {c['crop']!r} ends before it starts")
+                        elif "until" not in c:
+                            end = start + seconds(part(b.strip()), fps) - seconds(part(a.strip()), fps)
                 if "until" in c:
-                    m = UNTIL.fullmatch(str(c["until"]))
-                    if m and m.group(1) != "end" and m.group(1) not in idset:
+                    end = point(c["until"])
+                    if end is None:
                         errors.append(f"{where}: until {c['until']!r} names no shot")
+                    elif end <= start:
+                        errors.append(f"{where}: until {c['until']!r} is at or before the clip's start")
+                if kind == "text" and end is None and "until" not in c:
+                    end = T[sid] + frames(s["time"], fps) / fps
+                if end is not None and (end <= 0 or start >= total):
+                    warnings.append(f"{where}: it falls wholly outside the film")
                 if kind == "sound":
-                    ends = "for" in c or "until" in c or ("crop" in c and not str(c["crop"]).rstrip().endswith("-"))
+                    ends = "for" in c or "until" in c or ("crop" in c and not c["crop"].rstrip().endswith("-"))
                     if "out" in c and not ends:
                         warnings.append(f"{where}: out has no effect without an end (for, until, or crop with an end)")
                     if c.get("loop") and not ("for" in c or "until" in c):
@@ -143,7 +248,10 @@ def check(path):
 def main(paths):
     bad = False
     for p in paths:
-        errors, warnings = check(p)
+        try:
+            errors, warnings = check(p)
+        except Exception as e:                          # one broken file never stops the others being checked
+            errors, warnings = [f"the checker failed on it: {type(e).__name__}: {e}"], []
         for e in errors:
             print(f"{p}: error: {e}")
         for w in warnings:

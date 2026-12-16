@@ -15,34 +15,39 @@
     "references": {"oneOf": [{"$ref": "#/$defs/path"}, {"type": "array", "items": {"$ref": "#/$defs/path"}}]},
     "cut-labels": {"type": "boolean"},
     "post": {"$ref": "#/$defs/post"},
-    "styles": {
-      "type": "object",
-      "propertyNames": {"pattern": "^[A-Za-z][A-Za-z0-9_-]*$"},
-      "additionalProperties": {"$ref": "#/$defs/style"}
-    },
+    "styles": {"type": "object", "not": {"required": ["plain"]}, "additionalProperties": {"$ref": "#/$defs/style"}},
+    "requires": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
     "export": {"$ref": "#/$defs/path"},
     "ekonte": {"$ref": "#/$defs/path"},
     "shots": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/shot"}}
   },
   "$defs": {
-    "path": {"type": "string", "minLength": 1},
+    "path": {"type": "string", "minLength": 1, "pattern": "^(?![A-Za-z]:)[^/\\\\\\n][^\\\\\\n]*$"},
     "time": {
       "oneOf": [
         {"type": "number"},
-        {"type": "string", "pattern": "^[+-]?[0-9]+(\\.[0-9]+)?[sf]$"}
+        {"type": "string", "pattern": "^[+-]?[0-9]+(\\.[0-9]+)?[sf]$", "not": {"pattern": "\\n"}}
       ]
     },
     "id": {
       "oneOf": [
         {"type": "integer", "minimum": 0},
-        {"type": "string", "pattern": "^[A-Za-z0-9_.]+$", "not": {"const": "end"}}
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.]+$",
+          "allOf": [{"not": {"const": "end"}}, {"not": {"pattern": "\\n"}}]
+        }
       ]
     },
     "until": {
       "description": "end, a shot id, or either plus or minus a time: 50+2, 40A-0.1, END+2",
       "oneOf": [
         {"type": "integer", "minimum": 0},
-        {"type": "string", "pattern": "^[A-Za-z0-9_.]+([+-][0-9]+(\\.[0-9]+)?[sf]?)?$"}
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.]+([+-][0-9]+(\\.[0-9]+)?[sf]?)?$",
+          "not": {"pattern": "\\n"}
+        }
       ]
     },
     "reviewed": {"type": "boolean"},
@@ -62,7 +67,9 @@
       "type": "object",
       "properties": {
         "font": {"$ref": "#/$defs/path"},
-        "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}
+        "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
+        "under": {"$ref": "#/$defs/path"},
+        "under-size": {"type": "number", "exclusiveMinimum": 0}
       }
     },
     "shot": {
@@ -75,10 +82,17 @@
         "action": {"type": "string"},
         "dialogue": {
           "type": "array",
-          "items": {"oneOf": [
-            {"type": "string"},
-            {"type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": {"type": "string"}}
-          ]}
+          "items": {
+            "oneOf": [
+              {"type": "string"},
+              {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 1,
+                "additionalProperties": {"type": "string"}
+              }
+            ]
+          }
         },
         "note": {"$ref": "#/$defs/note"},
         "card": {"type": "boolean"},
@@ -97,7 +111,11 @@
         "file": {"$ref": "#/$defs/path"},
         "at": {"$ref": "#/$defs/time"},
         "level": {"type": "number"},
-        "crop": {"type": "string", "pattern": "^\\s*[0-9]+(\\.[0-9]+)?[sf]?\\s*-\\s*([0-9]+(\\.[0-9]+)?[sf]?)?\\s*$"},
+        "crop": {
+          "type": "string",
+          "pattern": "^\\s*[0-9]+(\\.[0-9]+)?[sf]?\\s*-\\s*([0-9]+(\\.[0-9]+)?[sf]?)?\\s*$",
+          "not": {"pattern": "\\n"}
+        },
         "from": {"$ref": "#/$defs/time"},
         "for": {"$ref": "#/$defs/time"},
         "until": {"$ref": "#/$defs/until"},
