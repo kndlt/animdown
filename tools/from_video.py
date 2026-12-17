@@ -16,8 +16,8 @@ the camera can make a cut that isn't one. Everything it writes is marked `review
 
     python tools/from_video.py FILM.mp4 OUTDIR [--black 40] [--name NAME]
 
-Animdown 1 has whole-number fps only; a film at 23.976 or 29.97 is written at the nearest whole rate (frame counts
-are kept, so the film runs 0.1% fast) and the true rate is kept in `x-source-fps`.
+A film at 23.976 or 29.97 keeps its exact rate as a ratio (`fps: "24000/1001"`, SPEC 4.1), and the film's
+background is black, as video's is (SPEC 4.2); the file lists the features it uses in `requires`.
 """
 import argparse
 import json
@@ -156,13 +156,14 @@ def main():
     fw = min(a.width, W)
     grab_frames(a.film, [(s + e - 1) // 2 for s, e in zip(starts, ends)], (fw, round(fw * H / W)), a.outdir / "frames")
 
-    fps = round(info["rate"])
+    rate = Fraction(info["rate"])
+    fps = str(rate.numerator) if rate.denominator == 1 else f'"{rate.numerator}/{rate.denominator}"'
+    requires = (["fps-ratio"] if rate.denominator != 1 else []) + ["colors"]
     lines = ["animdown: 1", f"# Written by tools/from_video.py from {a.film.name}: {len(starts)} cuts at scene score "
              f">= {a.threshold} or into/out of black, at least {a.min_frames} frames apart; each image is the cut's middle frame.",
              f"title: {ad_string(a.title or a.film.stem)}", f"fps: {fps}"]
-    if info["rate"] != fps:
-        lines.append(f"x-source-fps: {ad_string(str(info['rate']))}   # Animdown 1 has whole-number fps only")
-    lines += ["size: %dx%d" % info["size"], "sounds: sound", "cut-labels: false", "shots:"]
+    lines += ["size: %dx%d" % info["size"], 'background: "#000000"', "sounds: sound", "cut-labels: false",
+              f"requires: [{', '.join(requires)}]", "shots:"]
 
     sound = None
     if info["audio"]:

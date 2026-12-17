@@ -4,10 +4,11 @@
     uv run --with pyyaml --with pillow --with numpy python tools/render.py FILM.ad [OUT.mp4 | OUT.wav]
 
 Needs ffmpeg. Without OUT it writes the file's `export:` path (or FILM.mp4 beside it). A .wav OUT writes the sound
-mix only. This is the reference renderer for Animdown 1 (SPEC.md); it came from the exporter of the Blushed
+mix only. This is the reference renderer for Animdown 1.1 (SPEC.md); it came from the exporter of the Blushed
 animatic tools, so Blushed renders as it was presented.
 """
-import re, subprocess, sys, tempfile
+import math, re, subprocess, sys, tempfile
+from fractions import Fraction
 from pathlib import Path
 
 import yaml
@@ -17,6 +18,9 @@ FILTERS = {"phone": "highpass=f=500,lowpass=f=3500"}
 SOUND_KEYS = ["at", "file", "level", "crop", "from", "for", "until", "in", "out", "loop", "pitch", "fx", "label", "note", "reviewed"]
 TEXT_KEYS = ["at", "text", "for", "until", "place", "size", "style", "in", "out", "wiggle", "note", "reviewed"]
 POST_KEYS = ["paper", "vignette", "grain", "warm", "reviewed"]
+FEATURES = {"fps-ratio", "colors", "camera"}           # what this renderer supports of revision 1.1 (SPEC 9): all of it
+EASES = {"linear": lambda p: p, "in": lambda p: p * p, "out": lambda p: 1 - (1 - p) ** 2,
+         "in-out": lambda p: 3 * p * p - 2 * p ** 3}
 WIGGLES = 3                              # a wiggling text rocks about this many times a second
 TEXT_PLACES = {"top": 0.16, "center": 0.5, "bottom": 0.82}       # where a text's middle sits, as a share of the height
 # The plain style's typeface: the first of these that exists (SPEC 6.1: a film that needs the same letters everywhere
@@ -54,9 +58,21 @@ def part(v):
 
 
 def to_frames(v, fps, what):
-    """A cut's length in whole frames (SPEC 4.1): rounded to the nearest, halves to the even one."""
-    m = re.fullmatch(r"\s*([+-]?\d+(?:\.\d+)?)\s*f\s*", str(v)) if isinstance(v, str) else None
-    return round(float(m.group(1))) if m else round(seconds(v, fps, what) * fps)
+    """A cut's length in whole frames (SPEC 4.1): rounded to the nearest, halves to the even one. Counted in exact
+    fractions, so 2.5f is 2 frames and 1001 frames at 24000/1001 is 41.708333 s, not a rounded decimal."""
+    seconds(v, fps, what)                                                  # the same errors as any time
+    if isinstance(v, (int, float)):
+        return round(Fraction(str(v)) * fps)                               # str: 0.1 is one tenth, not its binary float
+    m = re.fullmatch(r"\s*([+-]?\d+(?:\.\d+)?)\s*([sf])\s*", v)
+    x = Fraction(m.group(1))
+    return round(x if m.group(2) == "f" else x * fps)
+
+
+def rgb(v, what):
+    m = re.fullmatch(r"#([0-9a-fA-F]{6})", str(v))
+    if not m:
+        raise AnimdownError(f"{what}: expected a colour like #000000, got {v!r}")
+    return tuple(int(m.group(1)[i:i + 2], 16) for i in (0, 2, 4))
 
 
 def known(d, keys):
@@ -85,9 +101,10 @@ class Film:
             raise AnimdownError(f"{self.path.name}: needs a top-level 'shots:' list")
         if self.doc.get("animdown") != 1:
             raise AnimdownError(f"{self.path.name}: not an Animdown 1 file (the first line is 'animdown: 1')")
-        if self.doc.get("requires"):                 # SPEC 9: never render a different film than the one written
-            raise AnimdownError(f"{self.path.name}: requires {', '.join(map(str, self.doc['requires']))}, which this "
-                                "renderer doesn't support (Animdown 1 defines no such feature)")
+        missing = [str(r) for r in self.doc.get("requires") or [] if r not in FEATURES]
+        if missing:                                  # SPEC 9: never render a different film than the one written
+            raise AnimdownError(f"{self.path.name}: requires {', '.join(missing)}, which this renderer doesn't "
+                                f"support (it knows {', '.join(sorted(FEATURES))})")
         self.styles = {}
         for name, st in (self.doc.get("styles") or {}).items():
             font = (str((self.dir / str(st["font"])).resolve()), 0) if st.get("font") else None
@@ -97,7 +114,12 @@ class Film:
                 raise AnimdownError(f"styles {name}: under picture not found: {st['under']}")
             self.styles[name] = dict(font=font, fill=tuple(int(color[i:i + 2], 16) for i in (1, 3, 5)),
                                      under=under, under_size=num(st.get("under-size", 0.25), f"styles {name} under-size"))
-        self.fps = int(self.doc.get("fps", 24))
+        fps = self.doc.get("fps", 24)
+        if isinstance(fps, bool) or not re.fullmatch(r"[1-9]\d*(/[1-9]\d*)?", str(fps)):
+            raise AnimdownError(f"fps: a whole number or a ratio like \"24000/1001\", got {fps!r}")
+        self.fps = Fraction(str(fps))                 # exact: 24000/1001 stays 24000/1001 (SPEC 4.1)
+        self.background = rgb(self.doc.get("background", "#ffffff"), "background")
+        self.fade = rgb(self.doc["fade"], "fade") if "fade" in self.doc else None
         w, h = str(self.doc.get("size", "1920x1080")).lower().split("x")
         self.size = (int(w), int(h))
         self.title = str(self.doc.get("title", self.path.name.split(".")[0]))
@@ -130,7 +152,8 @@ class Film:
                                    note=str(s.get("note") or "").strip(), reviewed=s.get("reviewed", True) is not False,
                                    card=s.get("card") is True, post=self._post(s.get("post"), self.post, f"{where} post"),
                                    fin=seconds(s.get("in") or 0, self.fps, f"{where} in"),      # the picture fades in from
-                                   fout=seconds(s.get("out") or 0, self.fps, f"{where} out")))  # / out to white paper
+                                   fout=seconds(s.get("out") or 0, self.fps, f"{where} out"),   # / out to the fade colour
+                                   **self._colors(s, where), camera=self._camera(s.get("camera"), where)))
             for k, c in enumerate(s.get("sounds") or []):
                 self.cues.append(self._cue(label, c, f"{where} sound #{k + 1}"))
             for k, t in enumerate(s.get("texts") or []):
@@ -141,6 +164,45 @@ class Film:
         for c in self.cues + self.texts:
             if c.get("until") not in (None, "end") and c["until"] not in labels:
                 raise AnimdownError(f"shot {c['shot']} {c.get('file') or repr(c.get('text'))}: until {c['until']!r} is not a shot")
+
+    def _colors(self, s, where):
+        """SPEC 4.2: a cut's background, and the colour it fades to (its background unless it says otherwise)."""
+        bg = rgb(s["background"], f"{where} background") if "background" in s else self.background
+        fade = (rgb(s["fade"], f"{where} fade") if "fade" in s else self.fade) or bg
+        return dict(background=bg, fade=fade)
+
+    def _camera(self, c, where):
+        """SPEC 4.3: None, or (from, to, at, for or None, ease), each framing (x, y, zoom)."""
+        if c is None:
+            return None
+        if not isinstance(c, dict):
+            raise AnimdownError(f"{where} camera: expected a framing or a move")
+
+        def framing(f, what):
+            f = f or {}
+            if not isinstance(f, dict):
+                raise AnimdownError(f"{what}: expected keys x, y, zoom")
+            o = (num(f.get("x", 0.5), f"{what} x"), num(f.get("y", 0.5), f"{what} y"), num(f.get("zoom", 1), f"{what} zoom"))
+            if o[2] <= 0:
+                raise AnimdownError(f"{what} zoom: more than 0, got {f.get('zoom')!r}")
+            return o
+
+        move = "from" in c or "to" in c
+        if move and any(k in c for k in ("x", "y", "zoom")):
+            raise AnimdownError(f"{where} camera: a framing key next to from/to; put it inside one of them")
+        if not move and any(k in c for k in ("at", "for", "ease")):
+            raise AnimdownError(f"{where} camera: at, for and ease belong to a move (from, to)")
+        if not move:
+            f = framing(c, f"{where} camera")
+            return (f, f, 0.0, None, "linear")
+        ease = str(c.get("ease", "linear"))
+        if ease not in EASES:
+            raise AnimdownError(f"{where} camera ease: one of {', '.join(EASES)}, got {ease!r}")
+        dur = seconds(c["for"], self.fps, f"{where} camera for") if "for" in c else None
+        if dur is not None and dur <= 0:
+            raise AnimdownError(f"{where} camera for: more than 0")
+        return (framing(c.get("from"), f"{where} camera from"), framing(c.get("to"), f"{where} camera to"),
+                seconds(c.get("at", 0), self.fps, f"{where} camera at"), dur, ease)
 
     def _post(self, p, base, where):
         """The look over the finished picture: the file's post:, or a shot's (false for none, or keys that override
@@ -231,9 +293,9 @@ class Film:
     def starts(self):
         T, f = {}, 0
         for s in self.shots:
-            T[s["label"]] = f / self.fps
+            T[s["label"]] = float(f / self.fps)
             f += s["frames"]
-        return T, f / self.fps
+        return T, float(f / self.fps)
 
     def check_ends(self):
         """SPEC 4.1: every clip ends after it starts."""
@@ -332,34 +394,21 @@ class Film:
         font = truetype(LABEL_FONTS, round(36 * H / 1080))
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            lines = []
-            for k, s in enumerate(self.shots):
-                frame = Image.new("RGB", (W, H), "white")       # a cut without an image is blank paper
-                if s["image"]:
-                    im = Image.open(self.image_path(s)).convert("RGB")
-                    sc = min(W / im.width, H / im.height)
-                    im = im.resize((round(im.width * sc), round(im.height * sc)), Image.LANCZOS)
-                    frame.paste(im, ((W - im.width) // 2, (H - im.height) // 2))
-                if self.cut_labels and not s["card"]:   # a title or credit card shows no cut number
-                    ImageDraw.Draw(frame).text((round(24 * W / 1920), round(18 * H / 1080)), s["label"], font=font, fill="#E61E3C")
-                png = tmp / f"{k:03d}.png"
-                frame.save(png)
-                lines += [f"file '{png}'", f"duration {s['frames'] / self.fps}"]
-            lines.append(lines[-2])
-            (tmp / "list.txt").write_text("\n".join(lines) + "\n")
             silent, wav = tmp / "silent.mp4", tmp / "mix.wav"
-            fades, x = [], 0.0                                   # shots that fade in from / out to white paper
-            for s in self.shots:
-                d = s["frames"] / self.fps
-                if s["fin"]:
-                    fades.append(f"fade=t=in:st={x}:d={s['fin']}:color=white:enable='gte(t,{x})*lt(t,{x + s['fin']})'")
-                if s["fout"]:
-                    a = x + d - s["fout"]
-                    fades.append(f"fade=t=out:st={a}:d={s['fout']}:color=white:enable='gte(t,{a})*lt(t,{x + d})'")
-                x += d
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(tmp / "list.txt"),
-                            "-vf", ",".join([f"fps={self.fps}", *fades, "format=yuv420p"]), "-frames:v", str(N), "-c:v", "libx264", "-crf", "20", "-preset", "fast",
-                            str(silent)], check=True)
+            # The picture, frame by frame, piped to the encoder: each frame is drawn at its own moment (SPEC 4.1), so
+            # camera moves, fades and ratio frame rates are exact, and the same file gives the same frames.
+            enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+                                    "-framerate", str(self.fps), "-i", "-", "-frames:v", str(N), "-pix_fmt", "yuv420p",
+                                    "-c:v", "libx264", "-crf", "20", "-preset", "fast", str(silent)], stdin=subprocess.PIPE)
+            try:
+                for s in self.shots:
+                    for frame in self.cut_frames(s, W, H, font):
+                        enc.stdin.write(frame)
+                enc.stdin.close()
+            except BrokenPipeError:
+                pass
+            if enc.wait():
+                raise AnimdownError("ffmpeg failed while encoding the picture")
             if self.texts:                                       # the text clips, each faded in and out over the picture
                 T, total = self.starts()
                 ins, chain, last = [], [], "0:v"
@@ -392,9 +441,70 @@ class Film:
             self.mix(wav)
             tmp_out = out.with_suffix(".tmp" + out.suffix)
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(silent), "-i", str(wav), "-map", "0:v", "-map", "1:a",
-                            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-frames:v", str(N), "-t", f"{N / self.fps:.6f}", str(tmp_out)], check=True)
+                            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-frames:v", str(N), "-t", f"{float(N / self.fps):.6f}", str(tmp_out)], check=True)
             tmp_out.replace(out)                                 # never leave a half-written video open in a player
         return out
+
+    def cut_frames(self, s, W, H, font):
+        """One cut's frames as raw RGB bytes: its drawing fitted on its background (SPEC 4.2), framed by its camera
+        (4.3), labelled, and faded from and to its fade colour. A still cut is drawn once and repeated."""
+        import numpy as np
+        from PIL import Image, ImageDraw
+        im = Image.open(self.image_path(s)).convert("RGB") if s["image"] else None
+
+        def label(frame):
+            if self.cut_labels and not s["card"]:               # a title or credit card shows no cut number
+                ImageDraw.Draw(frame).text((round(24 * W / 1920), round(18 * H / 1080)), s["label"], font=font, fill="#E61E3C")
+            return frame
+
+        cam = s["camera"] if im else None
+        if cam:
+            (x0, y0, z0), (x1, y1, z1), at, dur, ease = cam
+            sc0 = min(W / im.width, H / im.height)              # zoom 1: the drawing fitted whole
+            pre = min(1.0, sc0 * max(z0, z1))                   # shrink big drawings once, well, before moving them
+            src = im if pre >= 1 else im.resize((max(1, round(im.width * pre)), max(1, round(im.height * pre))), Image.LANCZOS)
+            last = (s["frames"] - 1) / self.fps                  # without for, the move ends on the cut's last frame
+            dur = dur if dur is not None else max(float(last) - at, 1e-9)
+
+        def framed(t):
+            p = EASES[ease](min(1.0, max(0.0, (t - at) / dur)))
+            x, y, z = x0 + (x1 - x0) * p, y0 + (y1 - y0) * p, z0 * (z1 / z0) ** p
+            r = sc0 * z * im.width / src.width                    # output pixels per source pixel
+            cx, cy = x * src.width, y * src.height
+            data = (1 / r, 0, (0.5 - W / 2) / r + cx - 0.5, 0, 1 / r, (0.5 - H / 2) / r + cy - 0.5)
+            return label(src.transform((W, H), Image.AFFINE, data, resample=Image.BICUBIC, fillcolor=s["background"]))
+
+        still = None
+        if not cam or (z0, x0, y0) == (z1, x1, y1):
+            if cam:
+                still = framed(0.0)
+            else:
+                still = Image.new("RGB", (W, H), s["background"])   # a cut without an image is its background
+                if im:
+                    sc = min(W / im.width, H / im.height)
+                    fit = im.resize((round(im.width * sc), round(im.height * sc)), Image.LANCZOS)
+                    still.paste(fit, ((W - fit.width) // 2, (H - fit.height) // 2))
+                label(still)
+            still_bytes = still.tobytes()
+        d = s["frames"] / self.fps
+        fade = np.array(s["fade"], dtype=np.float32)
+        for k in range(s["frames"]):
+            t = float(k / self.fps)
+            m = 1.0                                              # how much of the picture shows: SPEC 4.2
+            if s["fin"]:
+                m = min(m, t / s["fin"])
+            if s["fout"]:
+                m = min(m, (float(d) - t) / s["fout"])
+            m = max(0.0, m)
+            if still is not None and m >= 1:
+                yield still_bytes
+                continue
+            pic = still if still is not None else framed(t)
+            if m >= 1:
+                yield pic.tobytes()
+            else:
+                a = np.asarray(pic, dtype=np.float32)
+                yield np.rint(a * m + fade * (1 - m)).astype(np.uint8).tobytes()
 
     def post_pass(self, video, tmp):
         """Lay each shot's post: look over the video. Shots that share a look share one set of filters, switched on

@@ -8,6 +8,7 @@ import json
 import math
 import re
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 import jsonschema
@@ -24,7 +25,10 @@ KNOWN = {
     "text": set(SCHEMA["$defs"]["text"]["properties"]),
     "post": set(SCHEMA["$defs"]["post"]["properties"]),
     "style": set(SCHEMA["$defs"]["style"]["properties"]),
+    "camera": set(SCHEMA["$defs"]["framing"]["properties"]) | set(SCHEMA["$defs"]["camera"]["allOf"][1]["properties"]),
+    "framing": set(SCHEMA["$defs"]["framing"]["properties"]),
 }
+FEATURES = {"fps-ratio", "colors", "camera"}          # revision 1.1 (SPEC 9)
 
 # How YAML 1.2's core schema reads a plain scalar. PyYAML reads YAML 1.1; a value both read the same way is portable.
 CORE_12 = [
@@ -49,9 +53,13 @@ def seconds(v, fps):
 
 
 def frames(v, fps):
-    """SPEC 4.1: a cut is whole frames, rounded to the nearest, halves to the even one."""
-    m = re.fullmatch(r"([+-]?[0-9]+(?:\.[0-9]+)?)f", v.strip()) if isinstance(v, str) else None
-    return round(float(m.group(1))) if m else round(seconds(v, fps) * fps)
+    """SPEC 4.1: a cut is whole frames, rounded to the nearest, halves to the even one. Counted exactly, in fractions,
+    so a ratio fps (24000/1001) never drifts."""
+    m = re.fullmatch(r"([+-]?[0-9]+(?:\.[0-9]+)?)([sf]?)", str(v).strip())
+    if not m or (m.group(2) == "" and not isinstance(v, (int, float))):
+        return 0
+    x = Fraction(m.group(1))
+    return round(x if m.group(2) == "f" else x * fps)
 
 
 def part(v):
@@ -176,9 +184,23 @@ def check(path):
     for name, st in (doc.get("styles") or {}).items():
         unknown(st, "style", f"styles/{name}")
     for r in doc.get("requires") or []:
-        warnings.append(f"requires {r!r}: Animdown 1 defines no such feature, so a renderer will refuse this file")
+        if r not in FEATURES:
+            warnings.append(f"requires {r!r}: Animdown 1.1 defines no such feature, so a renderer will refuse this file")
+    shots = doc["shots"]
+    used = {"fps-ratio": isinstance(doc.get("fps"), str),
+            "colors": any("background" in o or "fade" in o for o in [doc, *shots]),
+            "camera": any("camera" in s for s in shots)}
+    for name, yes in used.items():                     # SPEC 9: an older renderer would render a different film
+        if yes and name not in (doc.get("requires") or []):
+            errors.append(f"the file uses {name} but doesn't list it in requires")
+    for s in shots:
+        cam = s.get("camera")
+        if isinstance(cam, dict):
+            unknown(cam, "camera", f"shot {s['shot']} camera")
+            for k in ("from", "to"):
+                unknown(cam.get(k), "framing", f"shot {s['shot']} camera {k}")
     styles = {"plain"} | set(doc.get("styles") or {})
-    fps = doc.get("fps", 24)
+    fps = Fraction(doc.get("fps", 24))
 
     T, at, seen = {}, 0, set()                          # each shot's start, in seconds (section 4.1)
     for s in doc["shots"]:

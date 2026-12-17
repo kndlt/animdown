@@ -14,6 +14,10 @@ animatic. [`examples/blushed/blushed.ad`](examples/blushed/blushed.ad) is that f
 first conformance file: every Animdown 1 reader must accept it. [`tools/render.py`](tools/render.py) is the
 reference renderer: it renders an Animdown file to an MP4, the way a Markdown renderer turns `.md` into HTML.
 
+This is revision 1.1 of Animdown 1. It adds three features to 1.0, each named in `requires` (§9) by the files that
+use it: `fps-ratio` (frame rates like 23.976, §3), `colors` (a background and fade colour other than white paper,
+§4.2) and `camera` (a framing or a move across a cut's drawing, §4.3). A 1.0 file is a 1.1 file unchanged.
+
 The words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
 ## 1. The file
@@ -91,14 +95,15 @@ The top level of the file is an object.
 | `animdown` | integer | The spec's major version. Required, first. | |
 | `title` | string | The film's name. | the file name |
 | `about` | string | What the film is, in a few sentences. | |
-| `fps` | integer | Frames per second. Each cut lasts a whole number of frames at this rate (§4.1). | `24` |
+| `fps` | integer or string | Frames per second. Each cut lasts a whole number of frames at this rate (§4.1). A rate that is not whole is a ratio of whole numbers in a string: `"24000/1001"` (23.976), `"30000/1001"` (29.97); a file that writes one requires `fps-ratio`. Never a decimal: `23.976` is not the rate it names. | `24` |
 | `size` | string | Picture size in square pixels, `WxH`: `1920x1080`. Both are even (video's colour is stored at half resolution). | `1920x1080` |
 | `sounds` | path | The folder sound `file` paths are relative to. | the file's folder |
 | `references` | path or list of paths | Pictures to draw from (character sheets): image files or folders of them. | |
+| `background`, `fade` | colour | The film's colours (§4.2). Requires `colors`. | white |
 | `cut-labels` | boolean | Draw each shot's id in the corner of the compiled picture. | `true` |
 | `post` | object | The film's look over the finished picture (§7). | none |
 | `styles` | object | Named text styles (§6.1). | |
-| `requires` | array of strings | Features a renderer must support to render this film (§9). Animdown 1 defines none. | |
+| `requires` | array of strings | Features a renderer must support to render this film (§9). Revision 1.1 defines `fps-ratio`, `colors` and `camera`. | |
 | `export` | path | Where the compiled MP4 goes. | `<name>.mp4` beside the file |
 | `ekonte` | path | Where the compiled e-konte PDF goes. | `<name>-ekonte.pdf` beside the file |
 | `shots` | array | The cuts, in order (§4). Required. | |
@@ -116,7 +121,10 @@ The top level of the file is an object.
 | `dialogue` | array | Lines spoken, each `{NAME: line}` or a plain string (the e-konte's DIALOGUE column). |
 | `note` | string | A production note: a decision and its reason. Not shown in the film. |
 | `card` | boolean | `true` for a title, character or credit card: no cut number is drawn on it. |
-| `in`, `out` | time | The picture fades in from, or out to, paper over this long. |
+| `in`, `out` | time | The picture fades in from, or out to, the fade colour over this long (§4.2). |
+| `background` | colour | What shows where the drawing doesn't reach, and the whole of a cut without `image` (§4.2). Requires `colors`. |
+| `fade` | colour | The colour `in` and `out` fade from and to (§4.2). Requires `colors`. |
+| `camera` | object | Which part of the drawing the cut shows, held or moving (§4.3). Requires `camera`. |
 | `post` | object or `false` | Changes the film's look for this cut only, or `false` for none of it (§7). |
 | `reviewed` | boolean | `false`: not approved yet (§8). |
 | `sounds` | array | Sound clips (§5). |
@@ -135,6 +143,56 @@ earlier cut moves everything in the later ones with them.
 - **Clips are cut to the film.** The part of a clip before the film's start or after its end is not played or shown.
 - **A clip's end comes after its start.** `for` is more than 0; a `crop` ends after it starts; an `until` that
   resolves to a moment at or before the clip's start is an error.
+- **A frame is a moment.** Frame `n` of the film (from 0) is shown from `n / fps` seconds. With a ratio `fps`, a
+  renderer MUST count in that ratio exactly. A 23.976 film counted as 24 gets a frame ahead of its sound every
+  42 seconds; *Sita Sings the Blues* ended 4 seconds early that way.
+
+### 4.2 Colours (`colors`)
+
+A colour is a string `#rrggbb`. Paper is white (`#ffffff`) unless the file says otherwise:
+
+- `background` is what a cut shows where its drawing doesn't reach: the bars around a drawing of another shape,
+  the whole of a cut without `image`, and what a `camera` move uncovers past the drawing's edge. A film from
+  video wants `background: "#000000"`.
+- `fade` is the colour `in` and `out` fade from and to: `fade: "#000000"` fades to black.
+
+Both can be set for the whole film (top level) and changed for one cut. `fade` defaults to the cut's
+`background`, so a black film fades to black without saying so twice. A fade mixes the picture with the fade
+colour in proportion to time: halfway through `in`, the frame is half picture and half colour. The `post` look
+(§7) is laid over the result.
+
+### 4.3 Camera (`camera`)
+
+`camera` says which part of a cut's drawing fills the picture. A **framing** is an object:
+
+| Key | Meaning | Default |
+|---|---|---|
+| `x`, `y` | The point of the drawing at the picture's centre, as a share of the drawing's width and height: `0.5, 0.5` is its middle, `0, 0` its top left corner. | `0.5` |
+| `zoom` | How large the drawing is drawn. `1` is the drawing fitted whole (as without `camera`), `2` twice that size, so half of it shows across. More than 0. | `1` |
+
+`camera` is a framing that holds for the whole cut, or a move from one framing to another:
+
+```yaml
+- {shot: "12", time: 4s, image: boards/12.png, camera: {zoom: 1.6, x: 0.3}}                      # held
+- {shot: "13", time: 6s, image: boards/13.png, camera: {from: {zoom: 1}, to: {zoom: 2, x: 0.7, y: 0.4}, ease: in-out}}
+```
+
+| Key | Meaning | Default |
+|---|---|---|
+| `from`, `to` | The framings the move starts and ends on. | the default framing |
+| `at` | When the move starts, from the cut's start. Before it, `from` holds. | `0` |
+| `for` | How long the move takes. After it, `to` holds. More than 0. | until the cut's last frame |
+| `ease` | `linear`, `in` (starts slow), `out` (ends slow) or `in-out`. | `linear` |
+
+A move's progress at frame time `t` (seconds from the cut's start) is `p = clamp((t - at) / for, 0, 1)`, eased:
+`in` is `p²`, `out` is `1 - (1 - p)²`, `in-out` is `3p² - 2p³`. Then `x` and `y` go from `from` to `to` in
+proportion to the eased `p`, and `zoom` goes in proportion on a log scale (`from.zoom × (to.zoom / from.zoom)^p`), so
+a zoom moves at an even speed to the eye. Without `for`, the move ends on the cut's last frame: its first frame
+shows `from` and its last frame shows `to`. `camera` without `from` or `to` is a held framing. A framing key next
+to `from` or `to` is an error, and so is `at`, `for` or `ease` on a held framing.
+
+A camera move covers pans, zooms and trucks across one drawing (a motion comic, a pan over a background). It does
+not change the drawing: animation inside a cut is the exposure sheet's (§11).
 
 ## 5. Sounds
 
@@ -225,9 +283,9 @@ post: {paper: 0.1, vignette: 0.18, grain: 0.062, warm: 0.04}
 | `reviewed` | `false`: not approved yet (§8). |
 
 A cut's `post` overrides these keys for that cut only; `post: false` turns the look off there. On a cut with a
-look, fades (`in`, `out`) go to the paper rather than to pure white. The spec fixes what each value asks for, not
-an algorithm. A renderer SHOULD render the same file to the same pixels every time (the reference renderer seeds
-its paper and grain).
+look, fades (`in`, `out`) go to the fade colour under the look, so a fade to white ends on the paper. The spec
+fixes what each value asks for, not an algorithm. A renderer SHOULD render the same file to the same pixels
+every time (the reference renderer seeds its paper and grain).
 
 ## 8. Review
 
@@ -246,7 +304,8 @@ approves by removing the field or setting it to `true`; rejecting means undoing 
   A later revision that adds something a renderer must draw or play (an exposure sheet, say) also gives it a name,
   and a file that uses it lists that name in `requires`. A renderer MUST refuse to render a file that requires a
   feature it doesn't support, rather than render a different film. Readers that don't render (checkers, editors)
-  MAY go on.
+  MAY go on. A file that uses a named feature without listing it is in error, since an older renderer would
+  quietly render it as a different film; a checker MUST report it.
 
 ## 10. Versions
 
@@ -260,6 +319,12 @@ approves by removing the field or setting it to `true`; rejecting means undoing 
   to the same film: the same number of frames in every cut, every clip starting and ending at the same
   millisecond, the same drawings, words and sounds. Its pixels and samples SHOULD match the reference renderer's
   closely; they need not match exactly, since the post look (§7) is drawn by each renderer's own algorithm.
+
+### 10.1 Revisions
+
+- **1.1** (2026-12-17): `fps-ratio`, `colors` and `camera`, found missing when three free films (*Pepper & Carrot*
+  episode 6, *Big Buck Bunny*, *Sita Sings the Blues*) were converted to Animdown.
+- **1.0** (2026-12-16): the first.
 
 ## 11. Not in Animdown 1
 

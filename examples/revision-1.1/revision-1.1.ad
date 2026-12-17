@@ -1,0 +1,33 @@
+animdown: 1
+title: Revision 1.1
+about: >-
+  The conformance file for revision 1.1's three features: a ratio frame rate, background and fade colours, and a
+  camera held on or moving across a drawing. A renderer that supports them renders 1097 frames, 45.754042 s.
+fps: "24000/1001"          # 23.976 exactly (SPEC 4.1)
+size: 320x180
+background: "#000000"      # around drawings of another shape, and where the camera passes a drawing's edge
+cut-labels: false
+requires: [fps-ratio, colors, camera]
+shots:
+  - shot: A
+    time: 1001f
+    image: tall.png
+    action: A tall drawing on black, fading to black (the film's background) over its last second.
+    out: 1s
+  - shot: B
+    time: 2s               # 47.952 frames at this rate, so 48
+    image: wide.png
+    action: A pan along a wide drawing at four times its fitted size, from its left end to its right end.
+    camera: {from: {x: 0.0625, zoom: 4}, to: {x: 0.9375, zoom: 4}}
+  - shot: C
+    time: 1s
+    image: tall.png
+    action: Held close on the drawing's top left quarter, on white, fading in from white.
+    camera: {zoom: 2, x: 0.25, y: 0.25}
+    background: "#ffffff"
+    in: 0.5s
+  - shot: D
+    time: 1s
+    action: No drawing; the film's black, fading out to red.
+    fade: "#ff0000"
+    out: 1s

@@ -20,13 +20,18 @@ shots:
       - {at: -0.94, file: sfx/steps_heels_concrete, level: -16, from: 6.18, for: 1.15, out: 0.1}
 ```
 
-- [`SPEC.md`](SPEC.md): Animdown 1, the specification.
+- [`SPEC.md`](SPEC.md): Animdown 1 (revision 1.1), the specification.
 - [`schema/animdown-1.schema.json`](schema/animdown-1.schema.json): its JSON Schema.
 - [`examples/blushed/blushed.ad`](examples/blushed/blushed.ad): *Blushed*, a 2:50 animatic, the first
   conformance file, with its drawings and sounds (all but seven sounds whose licences don't allow it).
+- [`examples/revision-1.1/`](examples/revision-1.1/revision-1.1.ad): a few seconds that use each of revision 1.1's
+  features: a 23.976 frame rate, background and fade colours, and a camera that holds and pans.
 - [`tools/check.py`](tools/check.py): checks a file against the spec.
 - [`tools/render.py`](tools/render.py): the reference renderer, `.ad` to `.mp4` (or `.wav` for the sound alone).
   Needs ffmpeg.
+- [`tools/from_video.py`](tools/from_video.py): writes any finished film down as Animdown, one cut per detected
+  scene change, its middle frame as the drawing and the soundtrack under all of it. It found what 1.0 was missing:
+  *Pepper & Carrot*, *Big Buck Bunny* and *Sita Sings the Blues* converted and rendered back frame for frame.
 
 ```sh
 uv run --with pyyaml --with jsonschema python tools/check.py examples/blushed/blushed.ad

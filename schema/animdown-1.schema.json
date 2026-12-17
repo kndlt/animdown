@@ -9,10 +9,12 @@
     "animdown": {"const": 1},
     "title": {"type": "string"},
     "about": {"type": "string"},
-    "fps": {"type": "integer", "minimum": 1},
+    "fps": {"oneOf": [{"type": "integer", "minimum": 1}, {"type": "string", "pattern": "^[1-9][0-9]*/[1-9][0-9]*$", "not": {"pattern": "\\n"}}]},
     "size": {"type": "string", "pattern": "^[0-9]*[02468]x[0-9]*[02468]$", "not": {"pattern": "^0|x0"}},
     "sounds": {"$ref": "#/$defs/path"},
     "references": {"oneOf": [{"$ref": "#/$defs/path"}, {"type": "array", "items": {"$ref": "#/$defs/path"}}]},
+    "background": {"$ref": "#/$defs/color"},
+    "fade": {"$ref": "#/$defs/color"},
     "cut-labels": {"type": "boolean"},
     "post": {"$ref": "#/$defs/post"},
     "styles": {"type": "object", "not": {"required": ["plain"]}, "additionalProperties": {"$ref": "#/$defs/style"}},
@@ -22,6 +24,30 @@
     "shots": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/shot"}}
   },
   "$defs": {
+    "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "not": {"pattern": "\\n"}},
+    "framing": {
+      "type": "object",
+      "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "zoom": {"type": "number", "exclusiveMinimum": 0}}
+    },
+    "camera": {
+      "allOf": [
+        {"$ref": "#/$defs/framing"},
+        {
+          "properties": {
+            "from": {"$ref": "#/$defs/framing"},
+            "to": {"$ref": "#/$defs/framing"},
+            "at": {"$ref": "#/$defs/time"},
+            "for": {"$ref": "#/$defs/time"},
+            "ease": {"enum": ["linear", "in", "out", "in-out"]}
+          }
+        },
+        {
+          "if": {"anyOf": [{"required": ["from"]}, {"required": ["to"]}]},
+          "then": {"not": {"anyOf": [{"required": ["x"]}, {"required": ["y"]}, {"required": ["zoom"]}]}},
+          "else": {"not": {"anyOf": [{"required": ["at"]}, {"required": ["for"]}, {"required": ["ease"]}]}}
+        }
+      ]
+    },
     "path": {"type": "string", "minLength": 1, "pattern": "^(?![A-Za-z]:)[^/\\\\\\n][^\\\\\\n]*$"},
     "time": {
       "oneOf": [
@@ -67,7 +93,7 @@
       "type": "object",
       "properties": {
         "font": {"$ref": "#/$defs/path"},
-        "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
+        "color": {"$ref": "#/$defs/color"},
         "under": {"$ref": "#/$defs/path"},
         "under-size": {"type": "number", "exclusiveMinimum": 0}
       }
@@ -98,6 +124,9 @@
         "card": {"type": "boolean"},
         "in": {"$ref": "#/$defs/time"},
         "out": {"$ref": "#/$defs/time"},
+        "background": {"$ref": "#/$defs/color"},
+        "fade": {"$ref": "#/$defs/color"},
+        "camera": {"$ref": "#/$defs/camera"},
         "post": {"oneOf": [{"const": false}, {"$ref": "#/$defs/post"}]},
         "reviewed": {"$ref": "#/$defs/reviewed"},
         "sounds": {"type": "array", "items": {"$ref": "#/$defs/sound"}},
